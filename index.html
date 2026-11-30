@@ -138,7 +138,7 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
 </div>
 <script>
 // ===== SETTINGS =====
-const API_URL="https://script.google.com/macros/s/AKfycbyxLg782Zp1ECaifVGPdS4oPbBtTySqUIsocbGH4asndgZ9zerAavQLox5RqyX9rTy9/exec"; // Apps Script web app URL (ends with /exec)
+const API_URL="https://script.google.com/macros/s/AKfycbz7NuMbNAzr3gbYMcAxs1R6mlWrgs45Op_WTTsh0sY7ijhEQsCruJWC7LXu9CYH1bGf/exec"; // Apps Script web app URL (ends with /exec)
 const KEY="";                                // same value as SECRET in Code.gs (if you set one)
 const EVERY=30000;                           // refresh every 30 s
 // ====================
@@ -151,34 +151,36 @@ const cls={Completed:["pdone","#12b076"],"In Progress":["pprog","#e8a43c"],Delay
 const DEFS=[
 ["Project Kick-off & requirement confirmation","OPM","KO Date","KO Date"],
 ["Drawing / BOM review and gap confirmation","RD / NPI","Drawing Complete","Drawing Complete"],
-["RM and STD material readiness","Sourcing","Materials ETA"],
+["Material status","Sourcing","Material ETA (latest)"],
 ["CNC Start","CNC","CNC Start (Plan)","CNC Start (Actual)"],
 ["CNC End","CNC","CNC End (Plan)","CNC End (Actual)","CNC Start (Actual)"],
-["CNC Actual","CNC","CNC End (Plan)","CNC End (Actual)","CNC Start (Actual)"],
 ["Assembly Start","Assembly","Assembly Start (Plan)","Assembly Start (Actual)"],
 ["Assembly End","Assembly","Assembly End (Plan)","Assembly End (Actual)","Assembly Start (Actual)"],
-["Assembly Actual","Assembly","Assembly End (Plan)","Assembly End (Actual)","Assembly Start (Actual)"],
 ["QC Check point","Quality","Assembly End (Plan)"],
 ["FG Packing","Assembly","FG Packing"],
 ["WareHouse","WH","ETD (Plan)","ETD (Actual)"]
 ];
+const withMat=r=>({...r,"Material ETA (latest)":r["Material ETA (latest)"]||r["Materials ETA"]||""});
 function tasksFor(r){
+  r=withMat(r);
   const disp=r["Dispatched?"]==="Yes",today=new Date();
   return DEFS.map(([n,d,pk,ak,sk])=>{
     const plan=dt(r[pk]),act=ak?dt(r[ak]):null,st=sk?dt(r[sk]):null;
-    const done=!!act||disp,p=done?100:(st?50:0);
+    const matOK=n==="Material status"&&worst(r,["Materials ETA"])==="On track"; // all material symbols = received
+    const done=!!act||disp||matOK,p=done?100:(st?50:0);
     let v=0;if(plan){if(act)v=dd(plan,act);else if(!done&&today>plan)v=dd(plan,today)}
     return{n,d,p,v,due:r[pk]||"",s:v>0?"Delayed":done?"Completed":p>0?"In Progress":"Not Started"};
   });
 }
 const worst=(r,ks)=>{const v=ks.map(k=>r["Health: "+k]);return v.includes("Fail")?"Fail":v.includes("Risk")?"Risk":v.includes("On track")?"On track":""};
 function stagesFor(r){
+  r=withMat(r);
   const disp=r["Dispatched?"]==="Yes",today=new Date(),g=k=>r[k]||"";
   const past=s=>{const d=dt(s);return !!d&&d<=today};
   const S=[
    ["Kick-off",g("KO Date"),!!g("KO Date"),false,worst(r,["KO Meeting"])],
    ["Drawing",g("Drawing Complete"),g("Drawing Status")==="Done"||disp,false,worst(r,["Drawing (PDM)"])],
-   ["Materials",g("Materials ETA"),disp||past(g("Materials ETA")),false,worst(r,["Materials ETA"])],
+   ["Materials",g("Material ETA (latest)"),disp||worst(r,["Materials ETA"])==="On track",false,worst(r,["Materials ETA"])],
    ["CNC",g("CNC End (Actual)")||g("CNC End (Plan)")||g("CNC Start (Actual)")||g("CNC Start (Plan)"),disp||!!g("CNC End (Actual)"),!!g("CNC Start (Actual)"),worst(r,["CNC Start","CNC End"])],
    ["Assembly",g("Assembly End (Actual)")||g("Assembly End (Plan)")||g("Assembly Start (Actual)")||g("Assembly Start (Plan)"),disp||!!g("Assembly End (Actual)"),!!g("Assembly Start (Actual)"),worst(r,["Assy Start","Assy End"])],
    ["Packing",g("FG Packing"),disp,false,worst(r,["Packing"])],
@@ -246,7 +248,7 @@ function renderRisk(){
   gantt();
 }
 function gantt(){
-  const r=D.find(x=>x.Key===cur);if(!r)return;const T=tasksFor(r),today=new Date(),disp=r["Dispatched?"]==="Yes";
+  let r=D.find(x=>x.Key===cur);if(!r)return;r=withMat(r);const T=tasksFor(r),today=new Date(),disp=r["Dispatched?"]==="Yes";
   const R=DEFS.map((d,i)=>({i:i+1,n:d[0],d:d[1],pl:dt(r[d[2]]),ac:d[3]?dt(r[d[3]]):null,t:T[i]}));
   const ds=[];R.forEach(x=>{x.pl&&ds.push(+x.pl);x.ac&&ds.push(+x.ac)});if(!disp)ds.push(+today);
   if(!ds.length){$("grows").innerHTML='<div class="ks" style="padding:20px">No dates for this fixture.</div>';return}
