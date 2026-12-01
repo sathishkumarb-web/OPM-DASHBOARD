@@ -84,6 +84,27 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
 .bl .bar{flex:1;margin:0}.bl .bar i{background:var(--c,#0a84ff)}.bl em{font-style:normal;font-weight:700;width:34px;text-align:right}
 .tbl{width:100%;border-collapse:collapse;font-size:12px}.tbl th{text-align:left;font-size:10px;letter-spacing:.7px;text-transform:uppercase;color:var(--mut);padding:4px 6px}
 .tbl td{padding:6px;border-top:1px solid var(--bd)}
+
+#v-sum .bl{margin:4px 0}#v-sum .bl span:first-child{width:104px}
+.sc{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:10px 14px}
+.dg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;align-content:start}
+.dc{background:#fff;color:#222;border-radius:10px;padding:5px 6px;text-align:center;min-width:0}
+.hd{all:unset;cursor:pointer;font:700 11px Arial,sans-serif;color:#1f2d3d;text-decoration:underline;text-decoration-color:#0a84ff;text-underline-offset:2px;display:block;margin:0 auto 2px;max-width:100%}
+.hd:hover{color:#0a84ff}.hd::after{content:" \2197";color:#0a84ff}
+.dw{display:flex;flex-direction:column;align-items:center;gap:3px}.dw svg{width:82px;height:82px;flex:none;cursor:pointer}
+.dl{font-size:10px;line-height:1.4;color:#444;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.dl b{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.dl span{cursor:pointer;white-space:nowrap}.dl span:hover{text-decoration:underline}
+.dn{font-size:10px;color:#888;padding:22px 4px}
+.pv{background:#fff;color:#222;border-radius:10px;padding:4px 6px;margin-top:8px;flex:1;min-height:0}.pv .hd2{font:700 11px Arial;color:#1f2d3d}
+.mo{display:none;position:absolute;inset:0;z-index:50;background:rgba(2,6,14,.7);padding:46px 90px}.mo.open{display:block}
+.mb{background:#101c33;border:1px solid var(--bd);border-radius:18px;height:100%;padding:14px 18px;display:flex;flex-direction:column;box-shadow:0 20px 60px #000}
+.mh{display:flex;align-items:center;gap:10px;margin-bottom:8px}.mh h2{margin:0;font-size:17px;flex:1}
+.mt button{font:600 12px inherit;font-family:inherit;color:var(--mut);background:var(--glass);border:1px solid var(--bd);border-radius:10px;padding:6px 12px;cursor:pointer;margin-right:6px}
+.mt button.on{background:var(--b);color:#fff;border-color:var(--b)}
+.mh input{background:rgba(255,255,255,.1);border:1px solid var(--bd);border-radius:10px;color:#fff;padding:7px 10px;font:12px inherit;font-family:inherit;outline:none;width:190px}
+.mx{background:none;border:1px solid var(--bd);color:#fff;border-radius:50%;width:30px;height:30px;font-size:16px;cursor:pointer}
+.ml{flex:1;overflow:auto;margin-top:6px}.ml .tbl tr.rw{cursor:pointer}.ml .tbl tr.rw:hover td{background:rgba(255,255,255,.07)}
+.ml .tbl th{position:sticky;top:0;background:#101c33}
 </style>
 </head>
 <body>
@@ -130,11 +151,15 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
   <div class="view col" id="v-sum" style="flex:1">
     <div class="kpis" id="sk"></div>
     <div class="row" style="flex:1">
-      <div class="card" style="flex:1"><div class="lab">Delivery status</div><div id="s1"></div><div class="lab" style="margin-top:14px">Overall health</div><div id="s2"></div></div>
-      <div class="card" style="flex:1"><div class="lab">Fixtures by site</div><div id="s3"></div><div class="lab" style="margin-top:14px">Fixtures by phase</div><div id="s4"></div></div>
-      <div class="card" style="flex:1.5;overflow:auto"><div class="lab">Most overdue open fixtures</div><table class="tbl" id="s5"></table></div>
+      <div class="card sc" style="width:318px;flex:none"><div class="lab" style="margin-bottom:4px">Delivery status</div><div id="s1"></div><div class="lab" style="margin:8px 0 4px">Overall health</div><div id="s2"></div>
+        <div class="dg" id="dgA"></div></div>
+      <div class="card sc" style="width:318px;flex:none"><div class="lab" style="margin-bottom:4px">Fixtures by site</div><div id="s3"></div><div class="lab" style="margin:8px 0 4px">Fixtures by phase</div><div id="s4"></div>
+        <div class="dg" id="dgB" style="margin-top:6px"></div><div class="pv" id="pv"></div></div>
+      <div class="card" style="flex:1;overflow:auto"><div class="lab">Most overdue open fixtures</div><table class="tbl" id="s5"></table></div>
     </div>
   </div>
+  <div class="mo" id="mo"><div class="mb"><div class="mh"><h2 id="mt1"></h2><span class="pill pc" id="mc"></span><input id="mq" placeholder="Search fixture…"><button class="mx" id="mx">✕</button></div>
+    <div class="mt" id="mtabs"></div><div class="ml"><table class="tbl" id="mtbl"></table></div></div></div>
 </div>
 <script>
 // ===== SETTINGS =====
@@ -277,10 +302,66 @@ function renderSum(){
   const by=(L,f)=>L.reduce((m,r)=>{const k=f(r)||"—";m[k]=(m[k]||0)+1;return m},{});
   bars("s1",by(D,r=>r["Delivery Status"]),{"Dispatched on time":"#30d158","Dispatched late":"#ff9f0a",Overdue:"#ff453a",Cancelled:"#8e9bb4"});
   bars("s2",by(A,r=>r["Overall Health"]),{"On track":"#30d158",Risk:"#ff9f0a",Fail:"#ff453a"});
-  bars("s3",by(A,r=>r.Site));bars("s4",by(A,r=>r.Phase));
+  bars("s3",by(A,r=>r.Site));bars("s4",by(A,r=>r.Phase));extra(A);
   const top=O.filter(r=>num(r["Days to Target"])!=null).sort((a,b)=>num(a["Days to Target"])-num(b["Days to Target"])).slice(0,12);
   $("s5").innerHTML="<tr><th>Fixture</th><th>Site</th><th>MFG status</th><th>Days</th></tr>"+top.map(r=>`<tr><td>${short(r.Key)}</td><td>${r.Site||""}</td><td>${r["MFG Status"]||"—"}</td><td style="color:var(--r);font-weight:700">${r["Days to Target"]}</td></tr>`).join("");
 }
+
+// ===== SUMMARY CHARTS (edit column patterns here if your sheet uses other names) =====
+const pick=(r,rx)=>{const k=Object.keys(r).find(k=>rx.test(k));return k?r[k]:undefined};
+const yes=v=>/^(yes|done|received|complete|completed|ok|y|available|updated)$/i.test(String(v==null?"":v).trim());
+const dsp_=r=>r["Dispatched?"]==="Yes";
+const BLUE="#4472c4",ORG="#ed7d31";
+const CH={
+ cust:{t:"Customer drawing status",L:["Received","Pending"],f:r=>{const v=pick(r,/customer.*draw/i);return dsp_(r)||(v!==undefined?yes(v):r["Drawing Status"]==="Done")?0:1}},
+ rd:{t:"RD drawing pending",L:["Done","Pending"],f:r=>{const v=pick(r,/(\brd\b|r&d).*draw/i);return dsp_(r)||(v!==undefined?yes(v):r["Health: Drawing (PDM)"]==="On track")?0:1}},
+ sap:{t:"SAP BOM & COGS status",L:["Updated","Pending"],need:/bom|cogs/i,f:r=>dsp_(r)||yes(pick(r,/bom|cogs/i))?0:1},
+ mat:{t:"Material shortage",L:["Available","Shortage"],f:r=>{const h=r["Health: Materials ETA"];return dsp_(r)||!h||h==="On track"?0:1}},
+ cnc:{t:"CNC pending",L:["Completed","Pending"],f:r=>dsp_(r)||r["CNC End (Actual)"]?0:1},
+ asm:{t:"Assembly pending",L:["Completed","Pending"],f:r=>dsp_(r)||r["Assembly End (Actual)"]?0:1}
+};
+function donut(id,A){
+  const c=CH[id];c.G=[[],[]];
+  if(c.need&&!A.some(r=>Object.keys(r).some(k=>c.need.test(k))))return `<div class="dc"><button class="hd" data-d="${id}">${c.t}</button><div class="dn">No matching column in sheet</div></div>`;
+  A.forEach(r=>c.G[c.f(r)].push(r));
+  const n=c.G.map(g=>g.length),T=Math.max(1,n[0]+n[1]),C=2*Math.PI*30;let off=0;
+  const arcs=n.map((v,i)=>{const l=v/T*C,e=`<circle r="30" cx="50" cy="50" fill="none" stroke="${i?ORG:BLUE}" stroke-width="18" stroke-dasharray="${l} ${C-l}" stroke-dashoffset="${-off}" transform="rotate(-90 50 50)"/>`;off+=l;return e}).join("");
+  return `<div class="dc"><button class="hd" data-d="${id}">${c.t}</button><div class="dw"><svg viewBox="0 0 100 100" data-d="${id}">${arcs}<text x="50" y="54" text-anchor="middle" font-size="16" font-weight="700" fill="#333">${Math.round(n[1]/T*100)}%</text></svg><div class="dl">${c.L.map((l,i)=>`<span data-d="${id}" data-g="${i}"><b style="background:${i?ORG:BLUE}"></b>${l} ${n[i]}</span>`).join("")}</div></div></div>`;
+}
+function planActual(A){
+  const wk=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return +new Date(x.getFullYear(),x.getMonth(),x.getDate())};
+  const P={},V={};A.forEach(r=>{const p=dt(r["Target Date (FHH NBD)"]);if(p)P[wk(p)]=(P[wk(p)]||0)+1;
+    if(dsp_(r)){const a=dt(r["ETD (Actual)"]);if(a)V[wk(a)]=(V[wk(a)]||0)+1}});
+  const K=[...new Set([...Object.keys(P),...Object.keys(V)])].map(Number).sort((a,b)=>a-b).slice(-12);
+  if(!K.length)return '<div class="hd2">Plan vs Actual</div><div class="dn">No dispatch dates</div>';
+  const W=300,H=118,L=22,B=26,mx=Math.max(1,...K.map(k=>Math.max(P[k]||0,V[k]||0))),X=i=>L+(K.length>1?i*(W-L-8)/(K.length-1):0),Y=v=>H-B-(v/mx)*(H-B-10);
+  const line=(M,c)=>`<polyline fill="none" stroke="${c}" stroke-width="1.6" points="${K.map((k,i)=>X(i)+","+Y(M[k]||0)).join(" ")}"/>`+K.map((k,i)=>`<circle cx="${X(i)}" cy="${Y(M[k]||0)}" r="2.2" fill="${c}"/>`).join("");
+  const lab=K.map((k,i)=>{const d=new Date(k);return `<text transform="translate(${X(i)} ${H-B+9}) rotate(-40)" text-anchor="end" font-size="6.5" fill="#666">${String(d.getDate()).padStart(2,"0")}-${String(d.getMonth()+1).padStart(2,"0")}</text>`}).join("");
+  return `<div class="hd2">Plan vs Actual <span style="font-weight:400;color:#888;font-size:9px">fixtures per week</span></div><svg viewBox="0 0 ${W} ${H+8}" style="width:100%;height:calc(100% - 28px)"><line x1="${L}" y1="${H-B}" x2="${W}" y2="${H-B}" stroke="#ccc"/><text x="${L-4}" y="${Y(mx)+3}" text-anchor="end" font-size="7" fill="#666">${mx}</text><text x="${L-4}" y="${H-B+3}" text-anchor="end" font-size="7" fill="#666">0</text>${line(P,BLUE)}${line(V,ORG)}${lab}</svg><div style="font-size:9px;color:#555;text-align:center"><b style="color:${BLUE}">●</b> Planned (target date) &nbsp; <b style="color:${ORG}">●</b> Actual dispatched</div>`;
+}
+function extra(A){
+  $("dgA").innerHTML=["cust","rd","sap","mat"].map(i=>donut(i,A)).join("");
+  $("dgB").innerHTML=["cnc","asm"].map(i=>donut(i,A)).join("");
+  $("pv").innerHTML=planActual(A);
+  if($("mo").classList.contains("open"))openList(mid,mg);
+}
+let mid="",mg=1;
+function openList(id,g){
+  const c=CH[id];if(!c||!c.G)return;mid=id;mg=g;const q=$("mq").value.toLowerCase();
+  $("mt1").textContent=c.t;$("mo").classList.add("open");
+  $("mtabs").innerHTML=c.L.map((l,i)=>`<button data-g="${i}" class="${i===g?"on":""}">${l} · ${c.G[i].length}</button>`).join("");
+  const R=c.G[g].filter(r=>!q||r.Key.toLowerCase().includes(q)).sort((a,b)=>(num(a["Days to Target"])??1e9)-(num(b["Days to Target"])??1e9));
+  $("mc").textContent=R.length+" fixtures";
+  $("mtbl").innerHTML="<tr><th>Fixture</th><th>Site</th><th>Phase</th><th>MFG status</th><th>Health</th><th>Target date</th><th>Days</th></tr>"+R.map(r=>{const d=num(r["Days to Target"]);
+    return `<tr class="rw" data-k="${r.Key}"><td>${short(r.Key)}</td><td>${r.Site||""}</td><td>${r.Phase||""}</td><td>${r["MFG Status"]||"—"}</td><td style="color:${HC[r["Overall Health"]]||"#fff"}">${r["Overall Health"]||"—"}</td><td>${r["Target Date (FHH NBD)"]||"—"}</td><td style="font-weight:700;color:${d!=null&&d<0?"var(--r)":"#fff"}">${d==null?"—":d}</td></tr>`}).join("")||'<tr><td colspan="7" class="ks">Nothing here</td></tr>';
+}
+const closeList=()=>$("mo").classList.remove("open");
+$("v-sum").onclick=e=>{const t=e.target.closest("[data-d]");if(t){$("mq").value="";openList(t.dataset.d,t.dataset.g!=null?+t.dataset.g:1)}};
+$("mtabs").onclick=e=>{const b=e.target.closest("button");if(b)openList(mid,+b.dataset.g)};
+$("mq").oninput=()=>openList(mid,mg);$("mx").onclick=closeList;
+$("mo").onmousedown=e=>{if(e.target===$("mo"))closeList()};
+addEventListener("keydown",e=>{if(e.key==="Escape"&&$("mo").classList.contains("open"))closeList()});
+$("mtbl").onclick=e=>{const t=e.target.closest("tr.rw");if(t){cur=t.dataset.k;show();renderRisk();closeList();document.querySelector('.nav [data-v=v-ov]').click()}};
 $("nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;
   document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("on",x===b));
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id===b.dataset.v))};
