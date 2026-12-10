@@ -105,6 +105,11 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
 .mx{background:none;border:1px solid var(--bd);color:#fff;border-radius:50%;width:30px;height:30px;font-size:16px;cursor:pointer}
 .ml{flex:1;overflow:auto;margin-top:6px}.ml .tbl tr.rw{cursor:pointer}.ml .tbl tr.rw:hover td{background:rgba(255,255,255,.07)}
 .ml .tbl th{position:sticky;top:0;background:#101c33}
+.proj{display:flex;gap:6px}
+.proj button{flex:1;font:600 12px inherit;font-family:inherit;color:#cfe0ff;background:#24477f;border:1px solid var(--bd);border-radius:8px;padding:9px 6px;cursor:pointer;transition:.2s}
+.proj button:hover{color:#fff}.proj button.on{background:var(--b);color:#fff;box-shadow:0 2px 10px #0a84ff66}
+.proj button:focus-visible{outline:2px solid #7cc0ff;outline-offset:2px}
+#pj2{width:330px;flex:none;align-items:center}
 </style>
 </head>
 <body>
@@ -116,6 +121,7 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
   </header>
   <div class="body view on" id="v-ov">
     <div class="left">
+      <div class="proj" id="pj1"></div>
       <div class="card">
         <div class="lab">Project Selection</div>
         <div class="combo"><input id="cin" autocomplete="off" placeholder="Select or search a project…"><span class="chev">⌄</span><div class="menu" id="menu"></div></div>
@@ -149,7 +155,7 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
     </div>
   </div>
   <div class="view col" id="v-sum" style="flex:1">
-    <div class="kpis" id="sk"></div>
+    <div style="display:flex;gap:10px"><div class="proj" id="pj2"></div><div class="kpis" id="sk" style="flex:1"></div></div>
     <div class="row" style="flex:1">
       <div class="card sc" style="width:318px;flex:none"><div class="lab" style="margin-bottom:4px">Delivery status</div><div id="s1"></div><div class="lab" style="margin:8px 0 4px">Overall health</div><div id="s2"></div>
         <div class="dg" id="dgA"></div></div>
@@ -163,9 +169,11 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
 </div>
 <script>
 // ===== SETTINGS =====
-const API_URL="https://script.google.com/macros/s/AKfycbz7NuMbNAzr3gbYMcAxs1R6mlWrgs45Op_WTTsh0sY7ijhEQsCruJWC7LXu9CYH1bGf/exec"; // Apps Script web app URL (ends with /exec)
+const API_URL="https://script.google.com/macros/s/AKfycbz5iQ7teYs8PAvdYujkCvRJxNuzevELTqiqJUWt4CPzi_dBNIrJqsAtz14ULaJoOeo_/exec"; // Apps Script web app URL (ends with /exec)
 const KEY="";                                // same value as SECRET in Code.gs (if you set one)
-const EVERY=30000;                           // refresh every 30 s
+const EVERY=30000;
+const PROJECTS=[["ev","EVIJA & VANQ"],["divo","DIVO"],["holder","HOLDER"]]; // ev = Evija & Vanquest summary, divo = Alpine, holder = V62 RAT Holder
+let PROJ="divo";try{PROJ=localStorage.getItem("opmProj")||PROJ}catch(e){}                           // refresh every 30 s
 // ====================
 const $=i=>document.getElementById(i);
 const MON={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
@@ -367,12 +375,16 @@ $("nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id===b.dataset.v))};
 $("rlist").onclick=e=>{const it=e.target.closest(".ri");if(it){cur=it.dataset.k;show();renderRisk()}};
 $("rsel").onchange=e=>{cur=e.target.value;show();renderRisk()};
+function projBtns(){const h=PROJECTS.map(([k,l])=>`<button data-p="${k}" class="${k===PROJ?"on":""}">${l}</button>`).join("");$("pj1").innerHTML=h;$("pj2").innerHTML=h}
+function setProj(k){if(k===PROJ)return;PROJ=k;try{localStorage.setItem("opmProj",k)}catch(e){}cur="";fs="";D=[];projBtns();
+  ["info","list","steps","kpis","rlist","grows","s5"].forEach(i=>$(i)&&($(i).innerHTML=""));$("cin").value="";$("note").textContent="Loading "+k.toUpperCase()+"…";load()}
+["pj1","pj2"].forEach(i=>$(i).onclick=e=>{const b=e.target.closest("button[data-p]");if(b)setProj(b.dataset.p)});
 async function load(){
   try{
     if(!API_URL.startsWith("http"))throw Error("set API_URL in the page settings");
-    const res=await fetch(API_URL+(KEY?"?key="+encodeURIComponent(KEY):""));
-    const j=await res.json();if(j.error)throw Error(j.error);
-    D=j.fixtures.filter(r=>r.Key);
+    const want=PROJ,res=await fetch(API_URL+"?project="+want+(KEY?"&key="+encodeURIComponent(KEY):""));
+    const j=await res.json();if(j.error)throw Error(j.error);if(want!==PROJ)return;
+    D=j.fixtures.filter(r=>r.Key);if(!D.length){portfolio(true);renderSum();$("note").textContent="No fixtures found for this project.";return}
     if(!D.some(r=>r.Key===cur))cur=D.some(r=>r.Key===j.selectedFixture)?j.selectedFixture:(D[0]||{}).Key||"";
     portfolio(true);show();renderRisk();renderSum();
     $("note").textContent="Refreshes every 30 s. Click a status card to filter tasks.";
@@ -388,7 +400,7 @@ document.querySelectorAll(".stat").forEach(e=>e.onclick=()=>{fs=fs===e.dataset.k
 function fit(){const s=Math.min(innerWidth/1280,innerHeight/720);
   $("stage").style.transform=`translate(${(innerWidth-1280*s)/2}px,${(innerHeight-720*s)/2}px) scale(${s})`}
 addEventListener("resize",fit);fit();
-load();setInterval(load,EVERY);
+projBtns();load();setInterval(load,EVERY);
 </script>
 </body>
 </html>
