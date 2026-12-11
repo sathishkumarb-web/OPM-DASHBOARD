@@ -169,7 +169,7 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
 </div>
 <script>
 // ===== SETTINGS =====
-const API_URL="https://script.google.com/macros/s/AKfycbyMVmanlaRkrc1XpWDHQegtasB05Odk2E4ce_-UhhId5CslRHQHDNh4Oy6BhdSEgWqJdQ/exec"; // Apps Script web app URL (ends with /exec)
+const API_URL="https://script.google.com/macros/s/AKfycbzBEjfHz4lYT6UYYyJulD0ZXLjSYXT0woM0haypBZi8Mlk-R6HTyIbzMW3Vq_bOaHEaAA/exec"; // Apps Script web app URL (ends with /exec)
 const KEY="";                                // same value as SECRET in Code.gs (if you set one)
 const EVERY=30000;
 const PROJECTS=[["ev","EVIJA & VANQ"],["divo","DIVO"],["holder","HOLDER"]]; // ev = Evija & Vanquest summary, divo = Alpine, holder = V62 RAT Holder
@@ -321,8 +321,8 @@ const yes=v=>/^(yes|done|received|complete|completed|ok|y|available|updated)$/i.
 const dsp_=r=>r["Dispatched?"]==="Yes";
 const BLUE="#4472c4",ORG="#ed7d31";
 const CH={
- cust:{t:"Customer drawing status",L:["Received","Pending"],f:r=>{const v=pick(r,/customer.*draw/i);return dsp_(r)||(v!==undefined?yes(v):r["Drawing Status"]==="Done")?0:1}},
- rd:{t:"RD drawing pending",L:["Done","Pending"],f:r=>{const v=pick(r,/(\brd\b|r&d).*draw/i);return dsp_(r)||(v!==undefined?yes(v):r["Health: Drawing (PDM)"]==="On track")?0:1}},
+ cust:{t:"Customer drawing status",L:["Received","Pending"],f:r=>{if(r.CustDrawingReceived!==undefined)return String(r.CustDrawingReceived).trim()?0:1;const v=pick(r,/customer.*draw/i);return dsp_(r)||(v!==undefined?yes(v):r["Drawing Status"]==="Done")?0:1}},
+ rd:{t:"RD drawing pending",L:["Done","Pending"],f:r=>{if(r.RDDrawingStatus!==undefined)return /^completed$/i.test(String(r.RDDrawingStatus).trim())?0:1;const v=pick(r,/(\brd\b|r&d).*draw/i);return dsp_(r)||(v!==undefined?yes(v):r["Health: Drawing (PDM)"]==="On track")?0:1}},
  sap:{t:"SAP BOM & COGS status",L:["Updated","Pending"],need:/bom|cogs/i,f:r=>dsp_(r)||yes(pick(r,/bom|cogs/i))?0:1},
  mat:{t:"Material shortage",L:["Available","Shortage"],f:r=>{const h=r["Health: Materials ETA"];return dsp_(r)||!h||h==="On track"?0:1}},
  cnc:{t:"CNC pending",L:["Completed","Pending"],f:r=>dsp_(r)||r["CNC End (Actual)"]?0:1},
