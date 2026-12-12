@@ -211,7 +211,7 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
 </div>
 <script>
 // ===== SETTINGS =====
-const API_URL="https://script.google.com/macros/s/AKfycbwocpmZ4EYGcIL_WfhOYpaRh66KI_0SdmAhoHelfobI1XllUu6496lNbY3ekOPSn3lUFQ/exec"; // Apps Script web app URL (ends with /exec)
+const API_URL="https://script.google.com/macros/s/AKfycbxVzAR79JNd_xXv6DbC1g5Eaq3kKTIHoUY4voTZ-PN2vZUkfQYU9FtVfNiTJFLMhDfs6w/exec"; // Apps Script web app URL (ends with /exec)
 const KEY="";                                // same value as SECRET in Code.gs (if you set one)
 const EVERY=30000;
 const PROJECTS=[["ev","EVIJA & VANQ"],["tay","TAY / NEV"],["holder","HOLDER"]]; // ev = Evija & Vanquest summary, tay = TAY tab (Taycan / Nevera), holder = V62 RAT Holder
@@ -219,8 +219,15 @@ let PROJ="tay";try{const sp=localStorage.getItem("opmProj");if(PROJECTS.some(x=>
 // ====================
 const $=i=>document.getElementById(i);
 const MON={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
-const dt=s=>{const m=(s||"").match(/^(\d+)-(\w{3})-(\d+)$/);return m?new Date(2000+ +m[3],MON[m[2]],+m[1]):null};
+const dt=s=>{const m=(s||"").match(/^(\d+)-(\w{3})-(\d+)$/);return m&&+m[3]>0&&+m[3]<90?new Date(2000+ +m[3],MON[m[2]],+m[1]):null};
 const dd=(a,b)=>Math.round((b-a)/864e5);
+// A blank cell turned into a date shows as 30-Dec-99 (date 0) and "(Actual)" dates in the future cannot have happened:
+// both would make a step look finished, so they are blanked before anything is drawn.
+const cleanRow=r=>{const t=new Date();t.setHours(0,0,0,0);const o={...r};
+  for(const k in o){const m=typeof o[k]==="string"&&o[k].match(/^(\d{1,2})-([A-Za-z]{3})-(\d{2})$/);if(!m)continue;
+    const y=+m[3];if(y>=90||y===0){o[k]="";continue}
+    if(/\(Actual\)$/.test(k)&&new Date(2000+y,MON[m[2]],+m[1])>t)o[k]=""}
+  return o};
 const esc=t=>String(t==null?"":t).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 const HC={"On track":"var(--g)",Risk:"var(--a)",Fail:"var(--r)"};
 const cls={Completed:["pdone","#12b076"],"In Progress":["pprog","#e8a43c"],Delayed:["pdel","#e05252"],"Not Started":["pns","#9aa7b8"]};
@@ -430,7 +437,7 @@ async function load(){
     if(!API_URL.startsWith("http"))throw Error("set API_URL in the page settings");
     const want=PROJ,res=await fetch(API_URL+"?project="+want+(KEY?"&key="+encodeURIComponent(KEY):""));
     const j=await res.json();if(j.error)throw Error(j.error);if(want!==PROJ)return;
-    D=j.fixtures.filter(r=>r.Key);if(!D.length){portfolio(true);renderSum();$("note").textContent="No fixtures found for this project.";return}
+    D=j.fixtures.filter(r=>r.Key).map(cleanRow);if(!D.length){portfolio(true);renderSum();$("note").textContent="No fixtures found for this project.";return}
     if(!D.some(r=>r.Key===cur))cur=D.some(r=>r.Key===j.selectedFixture)?j.selectedFixture:(D[0]||{}).Key||"";
     portfolio(true);show();renderRisk();renderSum();
     $("note").textContent="Refreshes every 30 s. Click a status card to filter tasks.";
