@@ -211,7 +211,7 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
 </div>
 <script>
 // ===== SETTINGS =====
-const API_URL="https://script.google.com/macros/s/AKfycbxVzAR79JNd_xXv6DbC1g5Eaq3kKTIHoUY4voTZ-PN2vZUkfQYU9FtVfNiTJFLMhDfs6w/exec"; // Apps Script web app URL (ends with /exec)
+const API_URL="https://script.google.com/macros/s/AKfycbyuPLJDWpuxfYF-5DAEpZLL9y_Xr_igBK27F9Ar2alMciyUdHRDq5gjlOejN2xhg0qEQg/exec"; // Apps Script web app URL (ends with /exec)
 const KEY="";                                // same value as SECRET in Code.gs (if you set one)
 const EVERY=30000;
 const PROJECTS=[["ev","EVIJA & VANQ"],["tay","TAY / NEV"],["holder","HOLDER"]]; // ev = Evija & Vanquest summary, tay = TAY tab (Taycan / Nevera), holder = V62 RAT Holder
@@ -244,12 +244,14 @@ const DEFS=[
 ["WareHouse","WH","ETD (Plan)","ETD (Actual)"]
 ];
 const withMat=r=>({...r,"Material ETA (latest)":r["Material ETA (latest)"]||r["Materials ETA"]||""});
+// "Material Status" (when the sheet sends it) decides; otherwise the material health symbols do
+const matDone=r=>{const m=String(r["Material Status"]||"").trim();return m?/^100%(\s*ready)?$/i.test(m):worst(r,["Materials ETA"])==="On track"};
 function tasksFor(r){
   r=withMat(r);
   const disp=r["Dispatched?"]==="Yes",today=new Date();
   return DEFS.map(([n,d,pk,ak,sk])=>{
     const plan=dt(r[pk]),act=ak?dt(r[ak]):null,st=sk?dt(r[sk]):null;
-    const matOK=n==="Material status"&&worst(r,["Materials ETA"])==="On track"; // all material symbols = received
+    const matOK=n==="Material status"&&matDone(r);
     const done=!!act||disp||matOK,p=done?100:(st?50:0);
     let v=0;if(plan){if(act)v=dd(plan,act);else if(!done&&today>plan)v=dd(plan,today)}
     return{n,d,p,v,due:r[pk]||"",s:v>0?"Delayed":done?"Completed":p>0?"In Progress":"Not Started"};
@@ -263,7 +265,7 @@ function stagesFor(r){
   const S=[
    ["Kick-off",g("KO Date"),!!g("KO Date"),false,worst(r,["KO Meeting"])],
    ["Drawing",g("Drawing Complete"),g("Drawing Status")==="Done"||disp,false,worst(r,["Drawing (PDM)"])],
-   ["Materials",g("Material ETA (latest)"),disp||worst(r,["Materials ETA"])==="On track",false,worst(r,["Materials ETA"])],
+   ["Materials",g("Material ETA (latest)"),disp||matDone(r),false,worst(r,["Materials ETA"])],
    ["CNC",g("CNC End (Actual)")||g("CNC End (Plan)")||g("CNC Start (Actual)")||g("CNC Start (Plan)"),disp||!!g("CNC End (Actual)"),!!g("CNC Start (Actual)"),worst(r,["CNC Start","CNC End"])],
    ["Assembly",g("Assembly End (Actual)")||g("Assembly End (Plan)")||g("Assembly Start (Actual)")||g("Assembly Start (Plan)"),disp||!!g("Assembly End (Actual)"),!!g("Assembly Start (Actual)"),worst(r,["Assy Start","Assy End"])],
    ["Packing",g("FG Packing"),disp,false,worst(r,["Packing"])],
@@ -373,8 +375,8 @@ const BLUE="#4472c4",ORG="#ed7d31";
 const CH={
  cust:{t:"Customer drawing status",L:["Received","Pending"],f:r=>{if(r.CustDrawingReceived!==undefined)return String(r.CustDrawingReceived).trim()?0:1;const v=pick(r,/customer.*draw/i);return dsp_(r)||(v!==undefined?yes(v):r["Drawing Status"]==="Done")?0:1}},
  rd:{t:"RD drawing pending",L:["Done","Pending"],f:r=>{if(r.RDDrawingStatus!==undefined)return /^completed$/i.test(String(r.RDDrawingStatus).trim())?0:1;const v=pick(r,/(\brd\b|r&d).*draw/i);return dsp_(r)||(v!==undefined?yes(v):r["Health: Drawing (PDM)"]==="On track")?0:1}},
- sap:{t:"COGS status",L:["Updated","Pending"],need:/bom|cogs/i,f:r=>{if(r["COGS Status"]!==undefined)return /^(completed?|done|updated)$/i.test(String(r["COGS Status"]).trim())?0:1;return dsp_(r)||yes(pick(r,/bom|cogs/i))?0:1}},
- mat:{t:"Material shortage",L:["Available","Shortage"],f:r=>{const h=r["Health: Materials ETA"];return dsp_(r)||!h||h==="On track"?0:1}},
+ sap:{t:"COGS status",L:["Updated","Pending"],need:/bom|cogs/i,f:r=>{if(r["COGS Status"]!==undefined)return /^(completed?|done|updated)\b/i.test(String(r["COGS Status"]).trim())?0:1;return dsp_(r)||yes(pick(r,/bom|cogs/i))?0:1}},
+ mat:{t:"Material shortage",L:["Available","Shortage"],f:r=>{const h=r["Health: Materials ETA"];return dsp_(r)?0:/short/i.test(r["Material Status"]||"")?1:!h||h==="On track"?0:1}},
  cnc:{t:"CNC pending",L:["Completed","Pending"],f:r=>dsp_(r)||r["CNC End (Actual)"]?0:1},
  asm:{t:"Assembly pending",L:["Completed","Pending"],f:r=>dsp_(r)||r["Assembly End (Actual)"]?0:1}
 };
