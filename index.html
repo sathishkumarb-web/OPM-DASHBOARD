@@ -123,6 +123,7 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
 #v-sum .cr{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;min-height:0}
 #v-sum .ov{flex:1;min-height:0;overflow:auto}
 #pj2{width:100%;flex:none}
+#kpis .ks{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .proj button{height:34px;line-height:1;white-space:nowrap;min-width:0}
 #v-sum .proj{gap:6px}
 #v-sum .proj button{font-size:11px;padding:0 2px;letter-spacing:0}
@@ -210,7 +211,7 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
 </div>
 <script>
 // ===== SETTINGS =====
-const API_URL="https://script.google.com/macros/s/AKfycbz3LpymUGHBLplM-Txr7qx8yPT7goRRbiTN1XhdVZ0xAuejHFCLONYtexrQ8hYXiZLWCQ/exec"; // Apps Script web app URL (ends with /exec)
+const API_URL="https://script.google.com/macros/s/AKfycbwocpmZ4EYGcIL_WfhOYpaRh66KI_0SdmAhoHelfobI1XllUu6496lNbY3ekOPSn3lUFQ/exec"; // Apps Script web app URL (ends with /exec)
 const KEY="";                                // same value as SECRET in Code.gs (if you set one)
 const EVERY=30000;
 const PROJECTS=[["ev","EVIJA & VANQ"],["tay","TAY / NEV"],["holder","HOLDER"]]; // ev = Evija & Vanquest summary, tay = TAY tab (Taycan / Nevera), holder = V62 RAT Holder
@@ -220,6 +221,7 @@ const $=i=>document.getElementById(i);
 const MON={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
 const dt=s=>{const m=(s||"").match(/^(\d+)-(\w{3})-(\d+)$/);return m?new Date(2000+ +m[3],MON[m[2]],+m[1]):null};
 const dd=(a,b)=>Math.round((b-a)/864e5);
+const esc=t=>String(t==null?"":t).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 const HC={"On track":"var(--g)",Risk:"var(--a)",Fail:"var(--r)"};
 const cls={Completed:["pdone","#12b076"],"In Progress":["pprog","#e8a43c"],Delayed:["pdel","#e05252"],"Not Started":["pns","#9aa7b8"]};
 const DEFS=[
@@ -278,7 +280,7 @@ function show(){
   const r=D.find(x=>x.Key===cur);if(!r)return;
   const T=tasksFor(r),c=k=>T.filter(t=>t.s===k).length;
   $("cin").value=cur;
-  const F=[["Phase",r.Phase],["Site",r.Site],["Type",r.Type],["PO No.",r["PO No."]],["KO Qty",r["KO Qty"]],["KO Date",r["KO Date"]],["Target Date",r["Target Date (FHH NBD)"]],["MFG Status",r["MFG Status"]]];
+  const F=[["Phase",r.Phase],["Site",r.Site],["Type",r.Type],["PO No.",r["PO No."]],["KO Qty",r["KO Qty"]],["KO Date",r["KO Date"]],["Target Date",r["Target Date (FHH NBD)"]],["MFG Status",r["MFG Status"]],["CNC status",r["CNC Status"]],["Assembly status",r["Assembly Status"]]];
   $("info").innerHTML=F.map(([a,b])=>`<div class="f"><small>${a}</small><b>${b||"—"}</b></div>`).join("");
   $("n1").textContent=T.length;$("n2").textContent=c("Completed");$("n3").textContent=c("In Progress");$("n4").textContent=c("Delayed");
   const p=Math.round(T.reduce((a,t)=>a+t.p,0)/T.length);$("pct").textContent=p+"%";$("pbar").style.width=p+"%";
@@ -292,7 +294,7 @@ function show(){
    ["Fixture lead time",lt?lt+" d":"—","KO → dispatch","#fff"],
    ["ETD vs target",v===""||isNaN(vn)?"—":(vn>0?"+":"")+vn+" d","Target "+(r["Target Date (FHH NBD)"]||"—"),isNaN(vn)?"#fff":vn>0?"var(--r)":"var(--g)"],
    ["Delivery",ds||"—",dtg!==""&&dtg!=null?dtg+" days to target":"Planned ETD "+(r["ETD (Plan)"]||"—"),/late|overdue/i.test(ds)?"var(--r)":ds?"var(--g)":"#fff"],
-   ["Overall health",h||"—","Mfg: "+(r["MFG Status"]||"—"),HC[h]||"#fff"]
+   ["Overall health",h||"—",(r["Delay Reason"]?"Delay: "+esc(r["Delay Reason"]):"Mfg: "+(r["MFG Status"]||"—")),HC[h]||"#fff"]
   ].map(([a,b,s,col])=>`<div class="card"><div class="lab" style="margin-bottom:3px">${a}</div><div class="kv" style="color:${col};font-size:${b.length>9?18:26}px">${b}</div><div class="ks">${s}</div></div>`).join("");
   const L=T.filter(t=>!fs||t.s===fs);
   $("cnt").textContent=L.length+" Tasks";
@@ -353,7 +355,7 @@ function renderSum(){
   bars("s2",by(A,r=>r["Overall Health"]),{"On track":"#30d158",Risk:"#ff9f0a",Fail:"#ff453a"});
   bars("s3",by(A,r=>r.Site));bars("s4",by(A,r=>r.Phase));extra(A);
   const top=O.filter(r=>num(r["Days to Target"])!=null).sort((a,b)=>num(a["Days to Target"])-num(b["Days to Target"])).slice(0,40);
-  $("s5").innerHTML="<tr><th>Fixture</th><th>Site</th><th>MFG status</th><th>Days</th></tr>"+top.map(r=>`<tr><td>${short(r.Key)}</td><td>${r.Site||""}</td><td>${r["MFG Status"]||"—"}</td><td style="color:var(--r);font-weight:700">${r["Days to Target"]}</td></tr>`).join("");
+  $("s5").innerHTML="<tr><th>Fixture</th><th>Site</th><th>MFG status</th><th>Days</th></tr>"+top.map(r=>`<tr><td>${short(r.Key)}</td><td>${r.Site||""}</td><td>${r["MFG Status"]||"—"}${r["Delay Reason"]?`<small style="display:block;color:var(--a);font-size:10px;line-height:1.25">${esc(r["Delay Reason"])}</small>`:""}</td><td style="color:var(--r);font-weight:700">${r["Days to Target"]}</td></tr>`).join("");
 }
 
 // ===== SUMMARY CHARTS (edit column patterns here if your sheet uses other names) =====
