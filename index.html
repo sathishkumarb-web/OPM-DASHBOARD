@@ -211,7 +211,7 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
 </div>
 <script>
 // ===== SETTINGS =====
-const API_URL="https://script.google.com/macros/s/AKfycbyuPLJDWpuxfYF-5DAEpZLL9y_Xr_igBK27F9Ar2alMciyUdHRDq5gjlOejN2xhg0qEQg/exec"; // Apps Script web app URL (ends with /exec)
+const API_URL="https://script.google.com/macros/s/AKfycbwmUwTyd7fSj_OthpzKL43bRHLCSD-kPl6hqM2UgNczGY24h3CWQ1Z-y7_cujA2nFwDDQ/exec"; // Apps Script web app URL (ends with /exec)
 const KEY="";                                // same value as SECRET in Code.gs (if you set one)
 const EVERY=30000;
 const PROJECTS=[["ev","EVIJA & VANQ"],["tay","TAY / NEV"],["holder","HOLDER"]]; // ev = Evija & Vanquest summary, tay = TAY tab (Taycan / Nevera), holder = V62 RAT Holder
@@ -245,7 +245,31 @@ const DEFS=[
 ];
 const withMat=r=>({...r,"Material ETA (latest)":r["Material ETA (latest)"]||r["Materials ETA"]||""});
 // "Material Status" (when the sheet sends it) decides; otherwise the material health symbols do
-const matDone=r=>{const m=String(r["Material Status"]||"").trim();return m?/^100%(\s*ready)?$/i.test(m):worst(r,["Materials ETA"])==="On track"};
+const matDone=r=>{const m=String(r["Material Status"]||"").trim();return m?/^100%/i.test(m):worst(r,["Materials ETA"])==="On track"};
+// Material Status + the STD / RM / CNC OS breakdown from the buyer tabs
+const matNote=r=>{const s=String(r["Material Status"]||"").trim(),d=String(r["Material Detail"]||"").trim();return s?(d?s+" \u00b7 "+d:s):""};
+const matActive=r=>{const s=String(r["Material Status"]||"").trim();return !!s&&!/^not in buyer/i.test(s)&&!matDone(r)};
+// Outsourced (TNO) fixtures: Estimated ETA, Revised / Actual ETA, Supplier, Flight/BOE status
+const osNote=r=>{const est=r["OS Estimated ETA"],rev=r["OS Revised ETA"],sup=r["OS Supplier"],fl=r["OS Flight/BOE Status"],rc=r["OS Received"]==="Yes",p=[];
+  if(!est&&!rev&&!sup&&!fl&&!rc)return "";
+  if(est)p.push("Est ETA "+est);if(rev)p.push((rc?"Actual ETA ":"Revised ETA ")+rev);if(sup)p.push("Supplier: "+sup);
+  if(fl)p.push("Flight/BOE: "+fl);else if(rc)p.push("Received at factory");
+  return p.join(" | ")};
+// TNO (outsourced) fixtures: the bar colour shows how early the fixture reached the factory / finished assembly
+// compared with the target date:  10+ days before = green,  5 to 9 days before = orange,  under 5 days or after = red
+const tgtMargin=(r,d)=>{const t=dt(r["Target Date (FHH NBD)"]);if(!d||!t)return null;const m=Math.round((t-d)/864e5);
+  return{m,c:m>=10?"#12b076":m>=5?"#e8a43c":"#e05252",txt:m>=0?m+" days before target":(-m)+" days after target"}};
+function tnoTune(o,r){
+  if(o.n==="Assembly Start"&&r["OS Received"]==="Yes"){                 // "Received at factory"
+    const k=tgtMargin(r,dt(r["OS Revised ETA"])||dt(r["OS Estimated ETA"]));
+    o.p=100;o.v=0;o.s="Completed";
+    if(k){o.bar=k.c;o.note=(o.note?o.note+" | ":"")+k.txt}
+  }
+  if(o.n==="Assembly End"&&r.Site==="TNO"){                             // Assembly End date from the summary data
+    const a=dt(r["Assembly End (Actual)"]);
+    if(a){const k=tgtMargin(r,a);o.p=100;o.v=0;o.s="Completed";o.due=r["Assembly End (Actual)"];if(k){o.bar=k.c;o.note=k.txt}}
+  }
+  return o}
 function tasksFor(r){
   r=withMat(r);
   const disp=r["Dispatched?"]==="Yes",today=new Date();
@@ -254,7 +278,7 @@ function tasksFor(r){
     const matOK=n==="Material status"&&matDone(r);
     const done=!!act||disp||matOK,p=done?100:(st?50:0);
     let v=0;if(plan){if(act)v=dd(plan,act);else if(!done&&today>plan)v=dd(plan,today)}
-    return{n,d,p,v,due:r[pk]||"",s:v>0?"Delayed":done?"Completed":p>0?"In Progress":"Not Started"};
+    return tnoTune({n,d,p,v,due:r[pk]||"",note:n==="Material status"?matNote(r):n==="Assembly Start"?osNote(r):"",s:v>0?"Delayed":done?"Completed":(p>0||(n==="Material status"&&matActive(r)))?"In Progress":"Not Started"},r);
   });
 }
 const worst=(r,ks)=>{const v=ks.map(k=>r["Health: "+k]);return v.includes("Fail")?"Fail":v.includes("Risk")?"Risk":v.includes("On track")?"On track":""};
@@ -265,7 +289,7 @@ function stagesFor(r){
   const S=[
    ["Kick-off",g("KO Date"),!!g("KO Date"),false,worst(r,["KO Meeting"])],
    ["Drawing",g("Drawing Complete"),g("Drawing Status")==="Done"||disp,false,worst(r,["Drawing (PDM)"])],
-   ["Materials",g("Material ETA (latest)"),disp||matDone(r),false,worst(r,["Materials ETA"])],
+   ["Materials",g("Material ETA (latest)")||g("Material Status"),disp||matDone(r),matActive(r),worst(r,["Materials ETA"])],
    ["CNC",g("CNC End (Actual)")||g("CNC End (Plan)")||g("CNC Start (Actual)")||g("CNC Start (Plan)"),disp||!!g("CNC End (Actual)"),!!g("CNC Start (Actual)"),worst(r,["CNC Start","CNC End"])],
    ["Assembly",g("Assembly End (Actual)")||g("Assembly End (Plan)")||g("Assembly Start (Actual)")||g("Assembly Start (Plan)"),disp||!!g("Assembly End (Actual)"),!!g("Assembly Start (Actual)"),worst(r,["Assy Start","Assy End"])],
    ["Packing",g("FG Packing"),disp,false,worst(r,["Packing"])],
@@ -309,8 +333,8 @@ function show(){
   $("cnt").textContent=L.length+" Tasks";
   $("list").innerHTML=L.map(t=>{const[k,col]=cls[t.s];
     return `<div class="task"><div class="tt"><span>${t.n}</span><span class="pill ${k}">${t.s}</span></div>
-    <div class="meta">${t.d} | ${t.p}% complete${t.due?" | due "+t.due:""}${t.v>0?` | ${t.v} days late`:""}</div>
-    <div class="tb"><i style="width:${t.p}%;background:${col}"></i></div></div>`}).join("")||'<div class="meta">No tasks match this filter.</div>';
+    <div class="meta">${t.d} | ${t.p}% complete${t.due?" | due "+t.due:""}${t.note?" | "+esc(t.note):""}${t.v>0?` | ${t.v} days late`:""}</div>
+    <div class="tb"><i style="width:${t.p}%;background:${t.bar||col}"></i></div></div>`}).join("")||'<div class="meta">No tasks match this filter.</div>';
 }
 function portfolio(live,msg){
   const n=h=>D.filter(r=>r["Overall Health"]===h).length,disp=D.filter(r=>r["Dispatched?"]==="Yes").length;
