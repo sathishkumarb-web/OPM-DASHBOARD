@@ -211,10 +211,10 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
 </div>
 <script>
 // ===== SETTINGS =====
-const API_URL="https://script.google.com/macros/s/AKfycbz5tPLZSL07iOVx93Xw8QcuTFqT4U3q2iMJHCT60IkWwZzxmcr8l1SqMfQFfFSLLe7Fgw/exec"; // Apps Script web app URL (ends with /exec)
+const API_URL="https://script.google.com/macros/s/AKfycbwEsCjBuiMpFDuq4tUJWHLxn1IkYh41K1bIjUlloHPzflBgqp76J47C378Fa7bv73VyXQ/exec"; // Apps Script web app URL (ends with /exec)
 const KEY="";                                // same value as SECRET in Code.gs (if you set one)
 const EVERY=30000;
-const PROJECTS=[["ev","EVIJA & VANQ"],["tay","TAY / NEV"],["holder","HOLDER"]]; // ev = Evija & Vanquest summary, tay = TAY tab (Taycan / Nevera), holder = V62 RAT Holder
+const PROJECTS=[["ev","EVIJA & VANQ"],["tay","TAY / NEV"],["tata","TATA"]]; // ev = Evija & Vanquest summary, tay = TAY tab (Taycan / Nevera), tata = TATA tab
 let PROJ="tay";try{const sp=localStorage.getItem("opmProj");if(PROJECTS.some(x=>x[0]===sp))PROJ=sp}catch(e){}                           // refresh every 30 s
 // ====================
 const $=i=>document.getElementById(i);
@@ -245,9 +245,11 @@ const DEFS=[
 ];
 const withMat=r=>({...r,"Material ETA (latest)":r["Material ETA (latest)"]||r["Materials ETA"]||""});
 // "Material Status" (when the sheet sends it) decides; otherwise the material health symbols do
-const matDone=r=>{const m=String(r["Material Status"]||"").trim();return m?/^100%/i.test(m):worst(r,["Materials ETA"])==="On track"};
+// TNO fixtures: material is the supplier's job, so it is complete once the fixture is received at the factory / Assembly Start is filled
+const tnoAssy=r=>/^\s*(tno|os[\s-])/i.test(String(r.Site||""))&&(r["OS Received"]==="Yes"||!!String(r["Assembly Start (Actual)"]||"").trim());
+const matDone=r=>{if(tnoAssy(r))return true;const m=String(r["Material Status"]||"").trim();return m?/^100%/i.test(m):worst(r,["Materials ETA"])==="On track"};
 // Material Status + the STD / RM / CNC OS breakdown from the buyer tabs
-const matNote=r=>{const s=String(r["Material Status"]||"").trim(),d=String(r["Material Detail"]||"").trim();return s?(d?s+" \u00b7 "+d:s):""};
+const matNote=r=>{if(tnoAssy(r))return "100% Material Received \u00b7 TNO fixture, Assembly Start filled";const s=String(r["Material Status"]||"").trim(),d=String(r["Material Detail"]||"").trim();return s?(d?s+" \u00b7 "+d:s):""};
 const matActive=r=>{const s=String(r["Material Status"]||"").trim();return !!s&&!/^not in buyer/i.test(s)&&!matDone(r)};
 // Outsourced (TNO) fixtures: Estimated ETA, Revised / Actual ETA, Supplier, Flight/BOE status
 const osNote=r=>{const est=r["OS Estimated ETA"],rev=r["OS Revised ETA"],sup=r["OS Supplier"],fl=r["OS Flight/BOE Status"],rc=r["OS Received"]==="Yes",p=[];
@@ -289,7 +291,7 @@ function stagesFor(r){
   const S=[
    ["Kick-off",g("KO Date"),!!g("KO Date"),false,worst(r,["KO Meeting"])],
    ["Drawing",g("Drawing Complete"),g("Drawing Status")==="Done"||disp,false,worst(r,["Drawing (PDM)"])],
-   ["Materials",g("Material ETA (latest)")||g("Material Status"),disp||matDone(r),matActive(r),worst(r,["Materials ETA"])],
+   ["Materials",tnoAssy(r)?"Received":(g("Material ETA (latest)")||g("Material Status")),disp||matDone(r),matActive(r),worst(r,["Materials ETA"])],
    ["CNC",g("CNC End (Actual)")||g("CNC End (Plan)")||g("CNC Start (Actual)")||g("CNC Start (Plan)"),disp||!!g("CNC End (Actual)"),!!g("CNC Start (Actual)"),worst(r,["CNC Start","CNC End"])],
    ["Assembly",g("Assembly End (Actual)")||g("Assembly End (Plan)")||g("Assembly Start (Actual)")||g("Assembly Start (Plan)"),disp||!!g("Assembly End (Actual)"),!!g("Assembly Start (Actual)"),worst(r,["Assy Start","Assy End"])],
    ["Packing",g("FG Packing"),disp,false,worst(r,["Packing"])],
