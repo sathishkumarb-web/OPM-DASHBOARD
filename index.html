@@ -147,13 +147,55 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
 #v-sum .pv{min-height:100px;padding:6px 8px;border-radius:12px}#v-sum .pv .hd2{font-size:12px}
 #v-sum .ov .tbl th{position:sticky;top:0;background:#16233d;z-index:1}
 #v-sum .ov::-webkit-scrollbar{width:8px}#v-sum .ov::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25);border-radius:4px}
+
+/* ===== ATTENTION button (heartbeat) + page ===== */
+.mid{display:flex;gap:14px;align-items:center}
+.att{display:flex;align-items:center;gap:8px;font:800 12.5px inherit;font-family:inherit;letter-spacing:.9px;color:#ff6a5f;background:rgba(255,69,58,.12);border:1px solid rgba(255,69,58,.55);border-radius:12px;padding:6px 14px;cursor:pointer;transition:background .2s,color .2s}
+.att svg{width:22px;height:22px;flex:none}
+.att b{font-size:11px;background:#ff453a;color:#fff;border-radius:10px;padding:1px 7px;min-width:20px;text-align:center}
+.att:hover{background:rgba(255,69,58,.24)}
+.att.on{background:rgba(255,69,58,.32);border-color:#ff453a;color:#fff}
+.att.beat{animation:beat 1.5s ease-in-out infinite}
+.att.beat svg{animation:beatI 1.5s ease-in-out infinite;transform-origin:center}
+@keyframes beat{0%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,69,58,.65)}14%{transform:scale(1.1);box-shadow:0 0 16px 5px rgba(255,69,58,.45)}28%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,69,58,0)}42%{transform:scale(1.07);box-shadow:0 0 11px 3px rgba(255,69,58,.35)}70%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,69,58,0)}}
+@keyframes beatI{0%,28%,70%,100%{transform:scale(1)}14%{transform:scale(1.2)}42%{transform:scale(1.14)}}
+@media (prefers-reduced-motion:reduce){.att.beat,.att.beat svg{animation:none}}
+#v-att{flex:1;min-height:0;flex-direction:column;gap:10px}
+.at-top{display:flex;align-items:center;gap:16px;flex:none}
+.at-top .proj{width:390px;flex:none}
+.at-ttl{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:800;letter-spacing:.9px;color:#ff6a5f}
+.at-ttl svg{width:34px;height:34px;filter:drop-shadow(0 0 6px rgba(255,69,58,.7))}
+.at-tg{font-size:11.5px;color:var(--mut);display:flex;gap:6px;align-items:center;cursor:pointer;user-select:none}
+.at-tg input{accent-color:#ff453a;cursor:pointer}
+.at-date{margin-left:auto;font-size:12px;color:var(--mut);text-align:right}.at-date b{display:block;color:#fff;font-size:14px}
+.at-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;flex:1;min-height:0}
+.at-col{display:flex;flex-direction:column;min-height:0;background:var(--glass);border:1px solid var(--bd);border-radius:14px;overflow:hidden}
+.at-h{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;font-weight:700;font-size:13.5px}
+.at-sub{font-size:10px;color:var(--mut);font-weight:500;margin-top:1px}
+.at-th{display:grid;grid-template-columns:112px 1fr;gap:8px;background:#1b2a47;font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:#9fb1d0;padding:6px 10px;flex:none}
+.at-l{flex:1;overflow:auto;min-height:0}
+.at-r{display:grid;grid-template-columns:112px 1fr;gap:8px;padding:8px 10px;border-top:1px solid var(--bd);cursor:pointer;font-size:11.5px;line-height:1.4}
+.at-r:hover{background:rgba(255,255,255,.08)}
+.at-sp{font-weight:700;font-size:11.5px;word-break:break-all}.at-sp small{display:block;color:var(--mut);font-weight:500;font-size:10px;word-break:normal}
+.at-d{color:#d6e0f2;word-break:break-word}.at-d i{display:block;font-style:normal;color:var(--mut);font-size:10.5px;margin-top:2px}
+.tag{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.4px;border-radius:7px;padding:1px 6px;margin-right:5px;vertical-align:1px}
+.tg-t{background:#12402f;color:#3fe09a}.tg-l{background:#4a1f26;color:#ff8f86}.tg-k{background:#1d3a66;color:#8cc4ff}
+.at-e{padding:28px 12px;text-align:center;color:var(--mut);font-size:12px}
+
+/* header fits with the Attention button */
+header{gap:10px}h1{white-space:nowrap;font-size:20px}.sub{white-space:nowrap}
+.mid{gap:10px}.nav button{white-space:nowrap;padding:8px 13px}
+.chip,.live{white-space:nowrap;padding:5px 9px}.hr{gap:6px}
+.att{white-space:nowrap;padding:6px 11px}
+.at-th,.at-r{grid-template-columns:126px 1fr}
+.at-sp{word-break:normal;overflow-wrap:normal}
 </style>
 </head>
 <body>
 <div id="stage">
   <header>
     <div><h1>OPM CONTROL CENTER</h1><div class="sub">PROJECT MANAGEMENT | BHARAT FIH</div></div>
-    <div class="nav" id="nav"><button data-v="v-ov" class="on">Overview</button><button data-v="v-risk">Risk overview</button><button data-v="v-sum">Summary</button></div>
+    <div class="mid"><div class="nav" id="nav"><button data-v="v-ov" class="on">Overview</button><button data-v="v-risk">Risk overview</button><button data-v="v-sum">Summary</button></div><button class="att" id="attBtn" title="Today's committed items"><svg viewBox="0 0 24 24" fill="none" stroke="#ff453a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 9.5v5M12 17.4v.1"/></svg><span>ATTENTION</span><b id="attN">0</b></button></div>
     <div class="hr" id="port"></div>
   </header>
   <div class="body view on" id="v-ov">
@@ -205,6 +247,15 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.5px}.sub{font-size:11
         <div class="card ov"><div class="lab">Most overdue open fixtures</div><table class="tbl" id="s5"></table></div>
       </div>
     </div>
+  </div>
+  <div class="view col" id="v-att" style="flex:1">
+    <div class="at-top">
+      <div class="at-ttl"><svg viewBox="0 0 24 24" fill="none" stroke="#ff453a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 9.5v5M12 17.4v.1"/></svg>ATTENTION</div>
+      <div class="proj" id="pj3"></div>
+      <label class="at-tg"><input type="checkbox" id="atOv"> Also show overdue ends &amp; dispatch</label>
+      <div class="at-date">Today<b id="atDate"></b></div>
+    </div>
+    <div class="at-grid" id="atGrid"></div>
   </div>
   <div class="mo" id="mo"><div class="mb"><div class="mh"><h2 id="mt1"></h2><span class="pill pc" id="mc"></span><input id="mq" placeholder="Search fixture…"><button class="mx" id="mx">✕</button></div>
     <div class="mt" id="mtabs"></div><div class="ml"><table class="tbl" id="mtbl"></table></div></div></div>
@@ -451,23 +502,76 @@ $("mq").oninput=()=>openList(mid,mg);$("mx").onclick=closeList;
 $("mo").onmousedown=e=>{if(e.target===$("mo"))closeList()};
 addEventListener("keydown",e=>{if(e.key==="Escape"&&$("mo").classList.contains("open"))closeList()});
 $("mtbl").onclick=e=>{const t=e.target.closest("tr.rw");if(t){cur=t.dataset.k;show();renderRisk();closeList();document.querySelector('.nav [data-v=v-ov]').click()}};
-$("nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+$("nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;$("attBtn").classList.remove("on");
   document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("on",x===b));
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id===b.dataset.v))};
 $("rlist").onclick=e=>{const it=e.target.closest(".ri");if(it){cur=it.dataset.k;show();renderRisk()}};
 $("rsel").onchange=e=>{cur=e.target.value;show();renderRisk()};
-function projBtns(){const h=PROJECTS.map(([k,l])=>`<button data-p="${k}" class="${k===PROJ?"on":""}">${l}</button>`).join("");$("pj1").innerHTML=h;$("pj2").innerHTML=h}
+
+// ===== ATTENTION page: items committed for today =====
+// Materials : material ETA is today or already passed and the material is not received
+// CNC / Assembly : start planned today or earlier but not started, and ends planned today (outsourced fixtures: arrival at the factory)
+// Dispatch : customer NBD (target date) is today.   "Also show overdue" adds missed ends / dispatch dates.
+let attOv=false;
+const ATT=[["mat","Materials","ETA today · past ETA not received"],["cnc","CNC start / end","start due or missed · ends today"],["asm","Assembly start / end","start due or missed · ends today"],["dsp","Dispatch","customer NBD today"]];
+const attToday=()=>{const t=new Date();t.setHours(0,0,0,0);return t};
+const attLate=(d,t)=>Math.round((t-d)/864e5);                       // + = late, 0 = today
+const attTag=(n,w)=>n===0?`<span class="tag tg-t">${w||"TODAY"}</span>`:n>0?`<span class="tag tg-l">${n} d late</span>`:"";
+const isOS=r=>/^\s*(tno|os[\s-])/i.test(String(r.Site||""));
+function attItems(){
+  const t=attToday(),o={mat:[],cnc:[],asm:[],dsp:[]},T=t.getTime();
+  const add=(k,r,late,tag,line,sub)=>o[k].push({r,late,html:`<div class="at-d">${tag}${esc(line)}${sub?`<i>${esc(sub)}</i>`:""}</div>`});
+  D.forEach(r=>{
+    if(r["Cancelled?"]==="Yes"||r["Dispatched?"]==="Yes")return;
+    // materials
+    const eta=dt(r["Material ETA (latest)"]);
+    if(eta&&eta<=t&&!matDone(r)){const n=attLate(eta,t);add("mat",r,n,attTag(n,"ETA TODAY"),(/\bETA\b/.test(r["Material Status"]||"")?r["Material Status"]:(r["Material Status"]||"Material not received")+" · ETA "+r["Material ETA (latest)"]),r["Material Detail"]||"")}
+    // CNC / assembly
+    [["cnc","CNC","CNC Start (Plan)","CNC Start (Actual)","CNC End (Plan)","CNC End (Actual)","CNC Status","CNC"],
+     ["asm","Assembly","Assembly Start (Plan)","Assembly Start (Actual)","Assembly End (Plan)","Assembly End (Actual)","Assembly Status","ASSY"]].forEach(([k,nm,sp,sa,ep,ea,st,pfx])=>{
+      const s=dt(r[sp]),e=dt(r[ep]),sAct=r[sa],eAct=r[ea],status=r[st]||"";
+      const osWait=k==="asm"&&isOS(r)&&r["OS Received"]!=="Yes";            // outsourced fixture: "start" = arrives at the factory
+      if(osWait){const a=dt(r["OS Revised ETA"])||dt(r["OS Estimated ETA"]);
+        if(a&&a<=t){const n=attLate(a,t);add(k,r,n,attTag(n,"ARRIVES TODAY"),"Fixture due at factory · ETA "+(r["OS Revised ETA"]||r["OS Estimated ETA"]),[r["OS Supplier"]&&"Supplier: "+r["OS Supplier"],r["OS Flight/BOE Status"]&&"Flight/BOE: "+r["OS Flight/BOE Status"]].filter(Boolean).join(" · "))}
+      }else if(s&&!sAct&&!eAct&&s<=t){const n=attLate(s,t);add(k,r,n,attTag(n,"START TODAY"),nm+" start plan "+r[sp]+(status?" · "+status:""),r["Delay Reason"]&&pfx==="CNC"?r["Delay Reason"]:"")}
+      if(e&&!eAct&&(e.getTime()===T||(attOv&&e<t))){const n=attLate(e,t);add(k,r,n,attTag(n,"END TODAY"),nm+" end plan "+r[ep]+(status?" · "+status:""),r["Delay Reason"]&&pfx==="CNC"?r["Delay Reason"]:"")}
+    });
+    // dispatch: customer NBD
+    const nbd=dt(r["Target Date (FHH NBD)"]);
+    if(nbd&&(nbd.getTime()===T||(attOv&&nbd<t))){const n=attLate(nbd,t);
+      add("dsp",r,n,attTag(n,"NBD TODAY"),"NBD "+r["Target Date (FHH NBD)"]+" · "+(String(r["MFG Status"]||"").replace(/\s+/g," ").slice(0,70)||"MFG status not updated"),
+        ["ETD plan "+(r["ETD (Plan)"]||"–"),r["Delivery Status"],r["Overall Health"]&&"Health: "+r["Overall Health"]].filter(Boolean).join(" · "))}
+  });
+  Object.values(o).forEach(a=>a.sort((x,y)=>y.late-x.late));
+  return o;
+}
+function renderAtt(){
+  const it=attItems(),t=attToday();
+  const row=x=>`<div class="at-r" data-k="${esc(x.r.Key)}"><div class="at-sp">${esc(x.r.Spec||x.r.Key)}<small>${esc(x.r.Phase||"")}${x.r.Site?" · "+esc(x.r.Site):""}</small></div>${x.html}</div>`;
+  $("atGrid").innerHTML=ATT.map(([k,title,sub])=>{const L=it[k];
+    return `<div class="at-col"><div class="at-h"><span>${title}<div class="at-sub">${sub}</div></span><span class="pill ${L.length?"pdel":"pdone"}">${L.length}</span></div>
+      <div class="at-th"><span>Fixture spec</span><span>Details</span></div>
+      <div class="at-l">${L.length?L.map(row).join(""):'<div class="at-e">✓ Nothing needs attention</div>'}</div></div>`}).join("");
+  $("atDate").textContent=t.toLocaleDateString("en-GB",{weekday:"short",day:"2-digit",month:"short",year:"numeric"});
+  const n=new Set(Object.values(it).flat().map(x=>x.r.Key)).size;
+  $("attN").textContent=n;$("attBtn").classList.toggle("beat",n>0);
+}
+$("attBtn").onclick=()=>{document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("on"));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-att"));$("attBtn").classList.add("on");renderAtt()};
+$("atGrid").onclick=e=>{const r=e.target.closest(".at-r");if(r){cur=r.dataset.k;show();renderRisk();document.querySelector('.nav [data-v=v-ov]').click()}};
+$("atOv").onchange=e=>{attOv=e.target.checked;renderAtt()};
+function projBtns(){const h=PROJECTS.map(([k,l])=>`<button data-p="${k}" class="${k===PROJ?"on":""}">${l}</button>`).join("");$("pj1").innerHTML=h;$("pj2").innerHTML=h;$("pj3").innerHTML=h}
 function setProj(k){if(k===PROJ)return;PROJ=k;try{localStorage.setItem("opmProj",k)}catch(e){}cur="";fs="";D=[];projBtns();
-  ["info","list","steps","kpis","rlist","grows","s5"].forEach(i=>$(i)&&($(i).innerHTML=""));$("cin").value="";$("note").textContent="Loading "+k.toUpperCase()+"…";load()}
-["pj1","pj2"].forEach(i=>$(i).onclick=e=>{const b=e.target.closest("button[data-p]");if(b)setProj(b.dataset.p)});
+  ["info","list","steps","kpis","rlist","grows","s5","atGrid"].forEach(i=>$(i)&&($(i).innerHTML=""));$("cin").value="";$("note").textContent="Loading "+k.toUpperCase()+"…";load()}
+["pj1","pj2","pj3"].forEach(i=>$(i).onclick=e=>{const b=e.target.closest("button[data-p]");if(b)setProj(b.dataset.p)});
 async function load(){
   try{
     if(!API_URL.startsWith("http"))throw Error("set API_URL in the page settings");
     const want=PROJ,res=await fetch(API_URL+"?project="+want+(KEY?"&key="+encodeURIComponent(KEY):""));
     const j=await res.json();if(j.error)throw Error(j.error);if(want!==PROJ)return;
-    D=j.fixtures.filter(r=>r.Key).map(cleanRow);if(!D.length){portfolio(true);renderSum();$("note").textContent="No fixtures found for this project.";return}
+    D=j.fixtures.filter(r=>r.Key).map(cleanRow);if(!D.length){portfolio(true);renderSum();renderAtt();$("note").textContent="No fixtures found for this project.";return}
     if(!D.some(r=>r.Key===cur))cur=D.some(r=>r.Key===j.selectedFixture)?j.selectedFixture:(D[0]||{}).Key||"";
-    portfolio(true);show();renderRisk();renderSum();
+    portfolio(true);show();renderRisk();renderSum();renderAtt();
     $("note").textContent="Refreshes every 30 s. Click a status card to filter tasks.";
   }catch(e){portfolio(false,e.message);$("note").textContent="Could not load data: "+e.message}
 }
