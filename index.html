@@ -262,7 +262,7 @@ header{gap:10px}h1{white-space:nowrap;font-size:20px}.sub{white-space:nowrap}
 </div>
 <script>
 // ===== SETTINGS =====
-const API_URL="https://script.google.com/macros/s/AKfycbwEsCjBuiMpFDuq4tUJWHLxn1IkYh41K1bIjUlloHPzflBgqp76J47C378Fa7bv73VyXQ/exec"; // Apps Script web app URL (ends with /exec)
+const API_URL="https://script.google.com/macros/s/AKfycby8BCwrbxwhg1ujAfJx83zStCcTpNXz5UzQcWlX34l5MeiwkbH8FAJRT9y37dbWmJJu/exec"; // Apps Script web app URL (ends with /exec)
 const KEY="";                                // same value as SECRET in Code.gs (if you set one)
 const EVERY=30000;
 const PROJECTS=[["ev","EVIJA & VANQ"],["tay","TAY / NEV"],["tata","TATA"]]; // ev = Evija & Vanquest summary, tay = TAY tab (Taycan / Nevera), tata = TATA tab
@@ -297,10 +297,12 @@ const DEFS=[
 const withMat=r=>({...r,"Material ETA (latest)":r["Material ETA (latest)"]||r["Materials ETA"]||""});
 // "Material Status" (when the sheet sends it) decides; otherwise the material health symbols do
 // TNO fixtures: material is the supplier's job, so it is complete once the fixture is received at the factory / Assembly Start is filled
-const tnoAssy=r=>/^\s*(tno|os[\s-])/i.test(String(r.Site||""))&&(r["OS Received"]==="Yes"||!!String(r["Assembly Start (Actual)"]||"").trim());
+const supKoOK=r=>{const d=dt(r["OS Supplier KO"]);if(!d)return false;const t=new Date();t.setHours(0,0,0,0);return d<=t};
+const osGot=r=>r["OS Received"]==="Yes"||!!String(r["Assembly Start (Actual)"]||"").trim();
+const tnoAssy=r=>/^\s*(tno|os[\s-])/i.test(String(r.Site||""))&&(osGot(r)||supKoOK(r));
 const matDone=r=>{if(tnoAssy(r))return true;const m=String(r["Material Status"]||"").trim();return m?/^100%/i.test(m):worst(r,["Materials ETA"])==="On track"};
 // Material Status + the STD / RM / CNC OS breakdown from the buyer tabs
-const matNote=r=>{if(tnoAssy(r))return "100% Material Received \u00b7 TNO fixture, Assembly Start filled";const s=String(r["Material Status"]||"").trim(),d=String(r["Material Detail"]||"").trim();return s?(d?s+" \u00b7 "+d:s):""};
+const matNote=r=>{if(tnoAssy(r)&&!String(r["Material Detail"]||"").trim())return "100% Material Received"+(r["OS Supplier KO"]?" \u00b7 Supplier KO "+r["OS Supplier KO"]:"");const s=String(r["Material Status"]||"").trim(),d=String(r["Material Detail"]||"").trim();return s?(d?s+" \u00b7 "+d:s):""};
 const matActive=r=>{const s=String(r["Material Status"]||"").trim();return !!s&&!/^not in buyer/i.test(s)&&!matDone(r)};
 // Outsourced (TNO) fixtures: Estimated ETA, Revised / Actual ETA, Supplier, Flight/BOE status
 const osNote=r=>{const est=r["OS Estimated ETA"],rev=r["OS Revised ETA"],sup=r["OS Supplier"],fl=r["OS Flight/BOE Status"],rc=r["OS Received"]==="Yes",p=[];
@@ -313,14 +315,20 @@ const osNote=r=>{const est=r["OS Estimated ETA"],rev=r["OS Revised ETA"],sup=r["
 const tgtMargin=(r,d)=>{const t=dt(r["Target Date (FHH NBD)"]);if(!d||!t)return null;const m=Math.round((t-d)/864e5);
   return{m,c:m>=10?"#12b076":m>=5?"#e8a43c":"#e05252",txt:m>=0?m+" days before target":(-m)+" days after target"}};
 function tnoTune(o,r){
-  if(o.n==="Assembly Start"&&r["OS Received"]==="Yes"){                 // "Received at factory"
-    const k=tgtMargin(r,dt(r["OS Revised ETA"])||dt(r["OS Estimated ETA"]));
+  if(o.n==="Assembly Start"&&/^\s*(tno|os[\s-])/i.test(String(r.Site||""))&&osGot(r)){      // received at the factory
+    const ko=dt(r["OS Supplier KO"]),st=dt(r["Assembly Start (Actual)"])||dt(r["OS Revised ETA"])||dt(r["OS Estimated ETA"]);
     o.p=100;o.v=0;o.s="Completed";
-    if(k){o.bar=k.c;o.note=(o.note?o.note+" | ":"")+k.txt}
+    if(ko&&st){const n=Math.round((st-ko)/864e5);                                              // Supplier KO -> Assembly Start
+      o.bar=n<=25?"#12b076":"#e05252";o.note=(o.note?o.note+" | ":"")+"Supplier KO to Assembly Start "+n+" d (limit 25 d)"}
+    else{const k=tgtMargin(r,st);if(k){o.bar=k.c;o.note=(o.note?o.note+" | ":"")+k.txt}}      // no Supplier KO date: old rule (days before target)
   }
-  if(o.n==="Assembly End"&&r.Site==="TNO"){                             // Assembly End date from the summary data
-    const a=dt(r["Assembly End (Actual)"]);
-    if(a){const k=tgtMargin(r,a);o.p=100;o.v=0;o.s="Completed";o.due=r["Assembly End (Actual)"];if(k){o.bar=k.c;o.note=k.txt}}
+  if(o.n==="Assembly End"&&/^\s*(tno|os[\s-])/i.test(String(r.Site||""))){   // TNO / OS-India only: Assembly End vs the customer NBD (target date). In-house fixtures keep the old behaviour
+    const a=dt(r["Assembly End (Actual)"]),nbd=dt(r["Target Date (FHH NBD)"]);
+    if(a&&nbd){const d=Math.round((a-nbd)/864e5);                         // + = after the NBD
+      o.p=100;o.due=r["Assembly End (Actual)"];
+      if(d<=0){o.bar="#12b076";o.v=0;o.s="Completed";o.note=d===0?"Finished on the NBD ("+r["Target Date (FHH NBD)"]+")":(-d)+" days before NBD "+r["Target Date (FHH NBD)"]}
+      else{o.bar="#e05252";o.v=d;o.s="Delayed";o.note="Crossed customer NBD "+r["Target Date (FHH NBD)"]}
+    }
   }
   return o}
 function tasksFor(r){
@@ -342,7 +350,7 @@ function stagesFor(r){
   const S=[
    ["Kick-off",g("KO Date"),!!g("KO Date"),false,worst(r,["KO Meeting"])],
    ["Drawing",g("Drawing Complete"),g("Drawing Status")==="Done"||disp,false,worst(r,["Drawing (PDM)"])],
-   ["Materials",tnoAssy(r)?"Received":(g("Material ETA (latest)")||g("Material Status")),disp||matDone(r),matActive(r),worst(r,["Materials ETA"])],
+   ["Materials",tnoAssy(r)?(g("OS Supplier KO")?"Supplier KO "+g("OS Supplier KO"):"Received"):(g("Material ETA (latest)")||g("Material Status")),disp||matDone(r),matActive(r),worst(r,["Materials ETA"])],
    ["CNC",g("CNC End (Actual)")||g("CNC End (Plan)")||g("CNC Start (Actual)")||g("CNC Start (Plan)"),disp||!!g("CNC End (Actual)"),!!g("CNC Start (Actual)"),worst(r,["CNC Start","CNC End"])],
    ["Assembly",g("Assembly End (Actual)")||g("Assembly End (Plan)")||g("Assembly Start (Actual)")||g("Assembly Start (Plan)"),disp||!!g("Assembly End (Actual)"),!!g("Assembly Start (Actual)"),worst(r,["Assy Start","Assy End"])],
    ["Packing",g("FG Packing"),disp,false,worst(r,["Packing"])],
@@ -350,8 +358,10 @@ function stagesFor(r){
   ];
   let act=-1;S.forEach((s,i)=>{if(!s[2]&&act<0)act=i});
   return S.map((s,i)=>{const late=!s[2]&&dt(s[1])&&dt(s[1])<today;
-    return{n:s[0],date:s[1],done:s[2],active:i===act,h:s[4],
-      txt:s[2]?"Complete":i===act?(s[3]?"In progress":"Up next"):"Pending",late}});
+    const part=s[0]==="Dispatch"&&!s[2]&&r["Partial Dispatch"]==="Yes";                      // some pieces dispatched
+    const fr=part?Math.max(.08,Math.min(.92,parseFloat(r["Dispatch Fraction"])||.5)):0;
+    return{n:s[0],date:s[1],done:s[2],active:i===act,h:s[4],part:fr,
+      txt:part?"Partial "+(r["Dispatched Qty"]||"?")+"/"+(r["KO Qty"]||"?"):s[2]?"Complete":i===act?(s[3]?"In progress":"Up next"):"Pending",late:part?false:late}});
 }
 let D=[],cur="",fs="";
 function menuOpen(q){
@@ -373,7 +383,7 @@ function show(){
   document.querySelectorAll(".stat").forEach(e=>e.classList.toggle("on",fs!==""&&e.dataset.k===fs));
   const S=stagesFor(r);
   $("plsub").textContent=r["Dispatched?"]==="Yes"?"Dispatched":"In production";
-  $("steps").innerHTML=S.map((s,i)=>`<div class="step ${s.done?"done":s.active?"active":""} ${s.h}"><div class="cir">${s.done?"✓":i+1}</div><b>${s.n}</b><small>${s.date||"—"}</small><em style="color:${s.late?"var(--r)":s.done?"var(--g)":s.active?"#7cc0ff":"var(--mut)"}">${s.late?"Overdue":s.txt}</em></div>`).join("");
+  $("steps").innerHTML=S.map((s,i)=>`<div class="step ${s.done?"done":s.active?"active":""} ${s.h}"><div class="cir"${s.part?` style="background:linear-gradient(90deg,var(--g) ${Math.round(s.part*100)}%,#223250 ${Math.round(s.part*100)}%);border-color:rgba(255,255,255,.35);color:#fff"`:""}>${s.done?"✓":i+1}</div><b>${s.n}</b><small>${s.date||"—"}</small><em style="color:${s.part?"var(--a)":s.late?"var(--r)":s.done?"var(--g)":s.active?"#7cc0ff":"var(--mut)"}">${s.late?"Overdue":s.txt}</em></div>`).join("");
   const v=r["ETD vs Target (days)"],ds=r["Delivery Status"],h=r["Overall Health"],lt=r["Fixture LT (days)"],dtg=r["Days to Target"];
   const vn=parseFloat(v);
   $("kpis").innerHTML=[
