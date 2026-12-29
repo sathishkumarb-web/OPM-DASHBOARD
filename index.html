@@ -262,7 +262,7 @@ header{gap:10px}h1{white-space:nowrap;font-size:20px}.sub{white-space:nowrap}
 </div>
 <script>
 // ===== SETTINGS =====
-const API_URL="https://script.google.com/macros/s/AKfycbwy9Nty1axyDJjwRc0MfvMjeaypgJIgZJ8Cc-MOEyOALhvaT4sQpgkEyDtapKSYETqt3Q/exec"; // Apps Script web app URL (ends with /exec)
+const API_URL="https://script.google.com/macros/s/AKfycbzjap7uxUX__N-UmMWyP1SrYMVYuVc9uJ_IxE_cpZ1D2G3cX1Q8k_iF9DCDnE4sfZ-ulA/exec"; // Apps Script web app URL (ends with /exec)
 const KEY="";                                // same value as SECRET in Code.gs (if you set one)
 const EVERY=30000;
 const PROJECTS=[["ev","EVIJA & VANQ"],["tay","TAY / NEV"],["tata","TATA"]]; // ev = Evija & Vanquest summary, tay = TAY tab (Taycan / Nevera), tata = TATA tab
@@ -302,7 +302,7 @@ const osGot=r=>r["OS Received"]==="Yes"||!!String(r["Assembly Start (Actual)"]||
 const tnoAssy=r=>/^\s*(tno|os[\s-])/i.test(String(r.Site||""))&&(osGot(r)||supKoOK(r));
 const matDone=r=>{if(tnoAssy(r))return true;const m=String(r["Material Status"]||"").trim();return m?/^100%/i.test(m):worst(r,["Materials ETA"])==="On track"};
 // Material Status + the STD / RM / CNC OS breakdown from the buyer tabs
-const matNote=r=>{if(tnoAssy(r)&&!String(r["Material Detail"]||"").trim())return "100% Material Received"+(r["OS Supplier KO"]?" \u00b7 Supplier KO "+r["OS Supplier KO"]:"");const s=String(r["Material Status"]||"").trim(),d=String(r["Material Detail"]||"").trim();return s?(d?s+" \u00b7 "+d:s):""};
+const matNote=r=>{if(tnoAssy(r)&&!String(r["Material Detail"]||"").trim())return "100% Material Received"+(r["OS Supplier KO"]?" \u00b7 Supplier KO "+r["OS Supplier KO"]:"");const s=String(r["Material Status"]||"").trim(),d=String(r["Material Detail"]||"").trim();return s?(d?s+" \u00b7 "+d:s):d};
 const matActive=r=>{const s=String(r["Material Status"]||"").trim();return !!s&&!/^not in buyer/i.test(s)&&!matDone(r)};
 // Outsourced (TNO) fixtures: Estimated ETA, Revised / Actual ETA, Supplier, Flight/BOE status
 const osNote=r=>{const est=r["OS Estimated ETA"],rev=r["OS Revised ETA"],sup=r["OS Supplier"],fl=r["OS Flight/BOE Status"],rc=r["OS Received"]==="Yes",p=[];
