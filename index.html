@@ -331,13 +331,16 @@ function tnoTune(o,r){
     }
   }
   return o}
+// MFG Status "Packed", "Packed. Waiting for Dispatch", "Packed. Waiting for PO" -> QC check point, FG packing and the Packing step are complete
+const isPacked=r=>{const m=String(r["MFG Status"]||"");return /\bpacked\b/i.test(m)&&!/\b(not|to be|will be|yet to be)\s+packed\b/i.test(m)};
 function tasksFor(r){
   r=withMat(r);
   const disp=r["Dispatched?"]==="Yes",today=new Date();
   return DEFS.map(([n,d,pk,ak,sk])=>{
     const plan=dt(r[pk]),act=ak?dt(r[ak]):null,st=sk?dt(r[sk]):null;
     const matOK=n==="Material status"&&matDone(r);
-    const done=!!act||disp||matOK,p=done?100:(st?50:0);
+    const packedOK=(n==="QC Check point"||n==="FG Packing")&&isPacked(r);
+    const done=!!act||disp||matOK||packedOK,p=done?100:(st?50:0);
     let v=0;if(plan){if(act)v=dd(plan,act);else if(!done&&today>plan)v=dd(plan,today)}
     return tnoTune({n,d,p,v,due:r[pk]||"",note:n==="Material status"?matNote(r):n==="Assembly Start"?osNote(r):"",s:v>0?"Delayed":done?"Completed":(p>0||(n==="Material status"&&matActive(r)))?"In Progress":"Not Started"},r);
   });
@@ -353,7 +356,7 @@ function stagesFor(r){
    ["Materials",tnoAssy(r)?(g("OS Supplier KO")?"Supplier KO "+g("OS Supplier KO"):"Received"):(g("Material ETA (latest)")||g("Material Status")),disp||matDone(r),matActive(r),worst(r,["Materials ETA"])],
    ["CNC",g("CNC End (Actual)")||g("CNC End (Plan)")||g("CNC Start (Actual)")||g("CNC Start (Plan)"),disp||!!g("CNC End (Actual)"),!!g("CNC Start (Actual)"),worst(r,["CNC Start","CNC End"])],
    ["Assembly",g("Assembly End (Actual)")||g("Assembly End (Plan)")||g("Assembly Start (Actual)")||g("Assembly Start (Plan)"),disp||!!g("Assembly End (Actual)"),!!g("Assembly Start (Actual)"),worst(r,["Assy Start","Assy End"])],
-   ["Packing",g("FG Packing"),disp,false,worst(r,["Packing"])],
+   ["Packing",g("FG Packing")||(isPacked(r)?"Packed":""),disp||isPacked(r),false,worst(r,["Packing"])],
    ["Dispatch",g("ETD (Actual)")||g("ETD (Plan)"),disp,false,worst(r,["ETD"])]
   ];
   let act=-1;S.forEach((s,i)=>{if(!s[2]&&act<0)act=i});
