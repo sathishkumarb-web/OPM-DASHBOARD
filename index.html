@@ -262,7 +262,7 @@ header{gap:10px}h1{white-space:nowrap;font-size:20px}.sub{white-space:nowrap}
 </div>
 <script>
 // ===== SETTINGS =====
-const API_URL="https://script.google.com/macros/s/AKfycbz766wuqr1Y0XyNs_tLeoYhZ-7GFGa5XcpBmqXmCJABO-u5aooZYDpGf3N1jBxuygN6QA/exec"; // Apps Script web app URL (ends with /exec)
+const API_URL="https://script.google.com/macros/s/AKfycbzhG5zw5z-pF8PhKjjy8jog38wSf_zyGP0CpOfABb0WT4LProdx4rudqjfbq7qE8Ms3_w/exec"; // Apps Script web app URL (ends with /exec)
 const KEY="";                                // same value as SECRET in Code.gs (if you set one)
 const EVERY=30000;
 const PROJECTS=[["ev","EVIJA & VANQ"],["tay","TAY / NEV"],["tata","TATA"]]; // ev = Evija & Vanquest summary, tay = TAY tab (Taycan / Nevera), tata = TATA tab
@@ -580,8 +580,9 @@ function setProj(k){if(k===PROJ)return;PROJ=k;try{localStorage.setItem("opmProj"
 async function load(){
   try{
     if(!API_URL.startsWith("http"))throw Error("set API_URL in the page settings");
-    const want=PROJ,res=await fetch(API_URL+"?project="+want+(KEY?"&key="+encodeURIComponent(KEY):""));
-    const j=await res.json();if(j.error)throw Error(j.error);if(want!==PROJ)return;
+    if(!TOKEN)return;
+    const want=PROJ,res=await fetch(API_URL,{method:"POST",body:JSON.stringify({project:want,token:TOKEN})});
+    const j=await res.json();if(j.authError){signedOut(j.authError);return}if(j.error)throw Error(j.error);if(want!==PROJ)return;
     D=j.fixtures.filter(r=>r.Key).map(cleanRow);if(!D.length){portfolio(true);renderSum();renderAtt();$("note").textContent="No fixtures found for this project.";return}
     if(!D.some(r=>r.Key===cur))cur=D.some(r=>r.Key===j.selectedFixture)?j.selectedFixture:(D[0]||{}).Key||"";
     portfolio(true);show();renderRisk();renderSum();renderAtt();
@@ -598,7 +599,22 @@ document.querySelectorAll(".stat").forEach(e=>e.onclick=()=>{fs=fs===e.dataset.k
 function fit(){const s=Math.min(innerWidth/1280,innerHeight/720);
   $("stage").style.transform=`translate(${(innerWidth-1280*s)/2}px,${(innerHeight-720*s)/2}px) scale(${s})`}
 addEventListener("resize",fit);fit();
-projBtns();load();setInterval(load,EVERY);
+// ===== Google sign-in =====
+const CLIENT_ID="764220763344-prn4q0kttigce7khekvnu181gfo3hhd4.apps.googleusercontent.com";
+let TOKEN="";
+function signedOut(msg){TOKEN="";$("loginMsg").textContent=msg;$("login").style.display="flex";google.accounts.id.disableAutoSelect()}
+function startSignIn(){
+  google.accounts.id.initialize({client_id:CLIENT_ID,auto_select:true,callback:r=>{TOKEN=r.credential;$("login").style.display="none";load()}});
+  google.accounts.id.renderButton($("gbtn"),{theme:"outline",size:"large"});
+  google.accounts.id.prompt();
+}
+projBtns();setInterval(load,EVERY);
 </script>
+<div id="login" style="position:fixed;inset:0;z-index:9999;background:#0f1b2d;color:#fff;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;font-family:sans-serif;text-align:center;padding:20px">
+  <h2>OPM Control Center</h2>
+  <div id="loginMsg">Sign in to view. Your email and visit time are recorded.</div>
+  <div id="gbtn"></div>
+</div>
+<script src="https://accounts.google.com/gsi/client" async onload="startSignIn()"></script>
 </body>
 </html>
