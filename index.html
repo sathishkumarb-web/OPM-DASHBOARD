@@ -653,67 +653,7 @@ projBtns();setInterval(load,EVERY);
   @keyframes lg-eyeZoom  { from { transform: scale(1); } to { transform: scale(1.06); } }
   @keyframes lg-eyePulse { 0%,100% { opacity: .15; } 50% { opacity: .75; } }
 
-  /* ---------- (b) Flying dragon ---------- */
-  #login .dragon {
-    position: absolute; left: 0; top: 14%; z-index: 2;
-    width: clamp(220px, 28vw, 460px);
-    pointer-events: none;
-    will-change: transform;
-    /* starts fully off-screen left, ends fully off-screen right, loops */
-    animation: lg-fly 16s linear infinite;
-  }
-  #login .dragon__bob {
-    animation: lg-bob 2.4s ease-in-out infinite;
-    transform-origin: 50% 60%;
-    will-change: transform;
-  }
-  #login .dragon__bob img {
-    display: block; width: 100%; height: auto;   /* never flipped: faces right */
-    filter: drop-shadow(0 0 14px rgba(255,140,40,.55)) drop-shadow(0 10px 18px rgba(0,0,0,.6));
-  }
-  @keyframes lg-fly {
-    from { transform: translateX(-120%); }
-    to   { transform: translateX(calc(100vw + 20%)); }
-  }
-  @keyframes lg-bob {
-    0%,100% { transform: translateY(-10px) rotate(-2deg) scaleY(1); }
-    50%     { transform: translateY(12px)  rotate(2deg)  scaleY(.95); }
-  }
-
-  /* ---------- (c) Fireball explosion, bottom-left ---------- */
-  #login .flash {                              /* faint orange light flash, bottom-left */
-    position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0;
-    background: radial-gradient(circle at 0% 100%, rgba(255,140,30,.55), rgba(255,90,0,.18) 40%, rgba(255,90,0,0) 70%);
-  }
-  #login .fireball {
-    position: fixed; z-index: 3; pointer-events: none;
-    left: clamp(8px, 2vw, 32px); bottom: clamp(8px, 2vh, 28px);
-    width: clamp(120px, 16vw, 240px);
-    aspect-ratio: 512 / 559;
-  }
-  #login .fireball img {
-    display: block; width: 100%; height: 100%;
-    transform-origin: 50% 50%;
-    will-change: transform, opacity, filter;
-    filter: drop-shadow(0 0 18px rgba(255,120,20,.7));
-  }
-  #login .ring {                                /* expanding shockwave ring */
-    position: absolute; left: 50%; top: 50%;
-    width: 100%; aspect-ratio: 1; border-radius: 50%;
-    border: 3px solid rgba(255,190,110,.9);
-    box-shadow: 0 0 22px rgba(255,130,30,.8), inset 0 0 18px rgba(255,130,30,.5);
-    transform: translate(-50%,-50%) scale(0); opacity: 0;
-    will-change: transform, opacity;
-  }
-  #login #lg-fx {                                  /* particle canvas */
-    position: fixed; inset: 0; z-index: 4; width: 100%; height: 100%;
-    pointer-events: none;
-  }
-
-  @media (prefers-reduced-motion: reduce){
-    #login .bg__img,#login .bg__glow,#login .dragon,#login .dragon__bob{animation:none}
-    #login .dragon,#login .flash,#login .ring,#lg-fx{display:none}
-  }
+  @media (prefers-reduced-motion: reduce){ #login .bg__img,#login .bg__glow{animation:none} }
 </style>
 <div id="login" style="position:fixed;inset:0;z-index:9999;overflow:hidden;background:#060a16;display:flex;align-items:center;justify-content:center;padding:24px;font-family:Arial,sans-serif;color:#fff;text-align:center">
 <!-- (a) background -->
@@ -722,123 +662,12 @@ projBtns();setInterval(load,EVERY);
   <div class="bg__vignette"></div>
 </div>
 
-<!-- (b) flying dragon -->
-<div class="dragon" aria-hidden="true">
-  <div class="dragon__bob"><img src="dragon.png" alt=""></div>
-</div>
-
-<!-- (c) fireball explosion -->
-<div class="flash" id="lg-flash" aria-hidden="true"></div>
-<div class="fireball" id="lg-fireball" aria-hidden="true">
-  <div class="ring" id="lg-ring"></div>
-  <img id="lg-fbImg" src="fireball.png" alt="">
-</div>
-<canvas id="lg-fx" aria-hidden="true"></canvas>
-
 <div style="position:relative;z-index:5;display:flex;flex-direction:column;align-items:center;gap:16px;text-shadow:0 2px 4px #000,0 0 18px #000,0 0 40px #000">
   <h1 style="margin:0;color:#fff;font-size:clamp(28px,5vw,56px)">OPM Control Center</h1>
   <div id="loginMsg" style="font-size:clamp(16px,2vw,21px)">Sign in to view. Your email and visit time are recorded, and other viewers can see you are online.</div>
   <div id="gbtn" style="opacity:.9"></div>
 </div>
 </div>
-<script>
-(function () {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce) return;                       // static fireball
-
-  const CYCLE = 4.5;                        // seconds per loop
-  const T_BOOM = 3.4;                       // explosion moment within the cycle
-  const fb = document.getElementById("lg-fireball");
-  const img = document.getElementById("lg-fbImg");
-  const ring = document.getElementById("lg-ring");
-  const flash = document.getElementById("lg-flash");
-  const canvas = document.getElementById("lg-fx");
-  const ctx = canvas.getContext("2d");
-
-  let W = 0, H = 0, dpr = 1;
-  function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = window.innerWidth; H = window.innerHeight;
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  window.addEventListener("resize", resize); resize();
-
-  const clamp01 = v => Math.max(0, Math.min(1, v));
-  const ease = t => t * t * (3 - 2 * t);
-  const lerp = (a, b, t) => a + (b - a) * t;
-
-  let particles = [];
-  function burst() {
-    const r = fb.getBoundingClientRect();
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    const s = r.width / 200;                // scale particle speed with fireball size
-    for (let i = 0; i < 170; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = (60 + Math.random() * 420) * s;
-      particles.push({
-        x: cx, y: cy,
-        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60 * s,
-        life: 0, max: 0.8 + Math.random() * 1.1,
-        size: (1.2 + Math.random() * 3.2) * Math.max(.7, s),
-        hue: 15 + Math.random() * 40,       // red-orange to yellow
-        g: 380 * s
-      });
-    }
-  }
-
-  let t0 = performance.now(), lastPhase = 0, last = t0, boomed = false;
-  function frame(now) {
-    if (document.getElementById("login").style.display === "none") { last = now; particles = []; requestAnimationFrame(frame); return; }
-    const dt = Math.min((now - last) / 1000, 0.05); last = now;
-    const t = ((now - t0) / 1000) % CYCLE;
-    if (t < lastPhase) boomed = false;      // new cycle
-    lastPhase = t;
-
-    let scale, opacity, bright = 1, ringS = 0, ringO = 0, flashO = 0;
-    if (t < 0.7) {                          // reform: fade / scale in
-      const k = ease(t / 0.7);
-      scale = lerp(.35, 1, k); opacity = k;
-    } else if (t < T_BOOM) {                // pulse, flicker and grow
-      const k = (t - 0.7) / (T_BOOM - 0.7);
-      const flick = Math.sin(t * 22) * .03 + Math.sin(t * 9) * .04;
-      scale = lerp(1, 1.4, k * k) * (1 + flick * (1 + k * 2));
-      opacity = 1; bright = 1 + k * .5 + flick;
-    } else {                                // BLOW UP
-      if (!boomed) { boomed = true; burst(); }
-      const k = clamp01((t - T_BOOM) / 0.4);
-      scale = lerp(1.4, 3.4, ease(k));
-      opacity = 1 - clamp01((t - T_BOOM) / 0.35);
-      bright = lerp(3.2, 1.2, k);
-      const rk = clamp01((t - T_BOOM) / 0.9);
-      ringS = lerp(.3, 4.2, 1 - Math.pow(1 - rk, 3)); ringO = (1 - rk) * .9;
-      flashO = Math.pow(1 - clamp01((t - T_BOOM) / 0.7), 2) * .9;
-    }
-    img.style.transform = "scale(" + scale.toFixed(3) + ")";
-    img.style.opacity = opacity.toFixed(3);
-    img.style.filter = "brightness(" + bright.toFixed(2) + ") drop-shadow(0 0 18px rgba(255,120,20,.7))";
-    ring.style.transform = "translate(-50%,-50%) scale(" + ringS.toFixed(3) + ")";
-    ring.style.opacity = ringO.toFixed(3);
-    flash.style.opacity = flashO.toFixed(3);
-
-    // particles: additive blending, gravity, fade
-    ctx.clearRect(0, 0, W, H);
-    ctx.globalCompositeOperation = "lighter";
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.life += dt;
-      if (p.life >= p.max) { particles.splice(i, 1); continue; }
-      p.vy += p.g * dt; p.vx *= (1 - .9 * dt); p.vy *= (1 - .5 * dt);
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      const f = 1 - p.life / p.max;
-      ctx.fillStyle = "hsla(" + p.hue + ",100%," + (50 + f * 25) + "%," + (f * .95).toFixed(3) + ")";
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (.4 + f * .6), 0, 6.2832); ctx.fill();
-    }
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
-})();
-</script>
 <script src="https://accounts.google.com/gsi/client" async onload="startSignIn()"></script>
 </body>
 </html>
