@@ -333,6 +333,21 @@ function tnoTune(o,r){
   return o}
 // MFG Status "Packed", "Packed. Waiting for Dispatch", "Packed. Waiting for PO" -> QC check point, FG packing and the Packing step are complete
 const isPacked=r=>{const m=String(r["MFG Status"]||"");return /\bpacked\b/i.test(m)&&!/\b(not|to be|will be|yet to be)\s+packed\b/i.test(m)};
+// IN-TN material rule: delayed when the latest material ETA (CNC OS / STD / CNC RM) is after the assembly completion
+// plan date, or the material is still not complete after that date
+const matLate=r=>{
+  if(!/^\s*in[\s-]*tn/i.test(String(r.Site||""))||r["Dispatched?"]==="Yes"||r["Cancelled?"]==="Yes"||r["Assembly End (Actual)"])return 0;
+  const m=withMat(r),plan=dt(m["Assembly End (Plan)"]);if(!plan||matDone(m)||/^(status not updated|not in buyer)/i.test(m["Material Status"]||""))return 0;
+  const eta=dt(m["Material ETA (latest)"]),t=new Date();t.setHours(0,0,0,0);
+  return Math.max(0,eta?Math.round((eta-plan)/864e5):0,Math.round((t-plan)/864e5));
+};
+// which of STD / RM / CNC OS is holding an item that matLate has flagged (from "Material Detail")
+const matWho=r=>{
+  const plan=dt(r["Assembly End (Plan)"]),t=new Date();t.setHours(0,0,0,0);
+  return String(r["Material Detail"]||"").split("|").map(x=>x.trim()).filter(x=>{
+    const m=x.match(/^(STD|RM|CNC OS): (?:ETA (\S+)|(ETA pending|Under INFO))$/);if(!m)return false;
+    return t>plan||(!!m[2]&&dt(m[2])>plan)}).join(", ");
+};
 function tasksFor(r){
   r=withMat(r);
   const disp=r["Dispatched?"]==="Yes",today=new Date();
@@ -342,6 +357,8 @@ function tasksFor(r){
     const packedOK=(n==="QC Check point"||n==="FG Packing")&&isPacked(r);
     const done=!!act||disp||matOK||packedOK,p=done?100:(st?50:0);
     let v=0;if(plan){if(act)v=dd(plan,act);else if(!done&&today>plan)v=dd(plan,today)}
+    const ml=n==="Material status"?matLate(r):0;
+    if(ml)return{n,d,p:100,v:ml,red:true,bar:"#e05252",s:"Delayed",due:r["Assembly End (Plan)"],note:"Crosses assembly plan date by "+ml+" d"+(matWho(r)?" | Delayed material: "+matWho(r):"")+" | "+matNote(r)};
     return tnoTune({n,d,p,v,due:r[pk]||"",note:n==="Material status"?matNote(r):n==="Assembly Start"?osNote(r):"",s:v>0?"Delayed":done?"Completed":(p>0||(n==="Material status"&&matActive(r)))?"In Progress":"Not Started"},r);
   });
 }
@@ -386,7 +403,7 @@ function show(){
   document.querySelectorAll(".stat").forEach(e=>e.classList.toggle("on",fs!==""&&e.dataset.k===fs));
   const S=stagesFor(r);
   $("plsub").textContent=r["Dispatched?"]==="Yes"?"Dispatched":"In production";
-  $("steps").innerHTML=S.map((s,i)=>`<div class="step ${s.done?"done":s.active?"active":""} ${s.h}"><div class="cir"${s.part?` style="background:linear-gradient(90deg,var(--g) ${Math.round(s.part*100)}%,#223250 ${Math.round(s.part*100)}%);border-color:rgba(255,255,255,.35);color:#fff"`:""}>${s.done?"✓":i+1}</div><b>${s.n}</b><small>${s.date||"—"}</small><em style="color:${s.part?"var(--a)":s.late?"var(--r)":s.done?"var(--g)":s.active?"#7cc0ff":"var(--mut)"}">${s.late?"Overdue":s.txt}</em></div>`).join("");
+  $("steps").innerHTML=S.map((s,i)=>`<div class="step ${s.done?"done":s.active?"active":""} ${s.h}"><div class="cir"${s.n==="Materials"&&matLate(r)?` style="background:#e05252;border-color:#ff8a80;color:#fff"`:s.part?` style="background:linear-gradient(90deg,var(--g) ${Math.round(s.part*100)}%,#223250 ${Math.round(s.part*100)}%);border-color:rgba(255,255,255,.35);color:#fff"`:""}>${s.done?"✓":i+1}</div><b>${s.n}</b><small>${s.date||"—"}</small><em style="color:${s.n==="Materials"&&matLate(r)?"var(--r)":s.part?"var(--a)":s.late?"var(--r)":s.done?"var(--g)":s.active?"#7cc0ff":"var(--mut)"}">${s.n==="Materials"&&matLate(r)?"Delayed":s.late?"Overdue":s.txt}</em></div>`).join("");
   const v=r["ETD vs Target (days)"],ds=r["Delivery Status"],h=r["Overall Health"],lt=r["Fixture LT (days)"],dtg=r["Days to Target"];
   const vn=parseFloat(v);
   $("kpis").innerHTML=[
@@ -398,8 +415,8 @@ function show(){
   const L=T.filter(t=>!fs||t.s===fs);
   $("cnt").textContent=L.length+" Tasks";
   $("list").innerHTML=L.map(t=>{const[k,col]=cls[t.s];
-    return `<div class="task"><div class="tt"><span>${t.n}</span><span class="pill ${k}">${t.s}</span></div>
-    <div class="meta">${t.d} | ${t.p}% complete${t.due?" | due "+t.due:""}${t.note?" | "+esc(t.note):""}${t.v>0?` | ${t.v} days late`:""}</div>
+    return `<div class="task"${t.red?' style="background:rgba(224,82,82,.18);border-radius:8px;padding-left:8px;padding-right:8px"':""}><div class="tt"><span>${t.n}</span><span class="pill ${k}">${t.s}</span></div>
+    <div class="meta">${t.d} | ${t.p}% complete${t.due?" | due "+t.due:""}${t.note?" | "+esc(t.note):""}${t.v>0&&!t.red?` | ${t.v} days late`:""}</div>
     <div class="tb"><i style="width:${t.p}%;background:${t.bar||col}"></i></div></div>`}).join("")||'<div class="meta">No tasks match this filter.</div>';
 }
 function portfolio(live,msg){
@@ -583,7 +600,7 @@ async function load(){
     if(!TOKEN)return;
     const want=PROJ,res=await fetch(API_URL,{method:"POST",body:JSON.stringify({project:want,token:TOKEN})});
     const j=await res.json();if(j.authError){signedOut(j.authError);return}if(j.error)throw Error(j.error);showViewers(j.viewers||[]);if(want!==PROJ)return;
-    D=j.fixtures.filter(r=>r.Key).map(cleanRow);if(!D.length){portfolio(true);renderSum();renderAtt();$("note").textContent="No fixtures found for this project.";return}
+    D=j.fixtures.filter(r=>r.Key).map(cleanRow).map(r=>matLate(r)?{...r,"Overall Health":"Fail","Health: Materials ETA":"Fail"}:r);if(!D.length){portfolio(true);renderSum();renderAtt();$("note").textContent="No fixtures found for this project.";return}
     if(!D.some(r=>r.Key===cur))cur=D.some(r=>r.Key===j.selectedFixture)?j.selectedFixture:(D[0]||{}).Key||"";
     portfolio(true);show();renderRisk();renderSum();renderAtt();
     $("note").textContent="Refreshes every 30 s. Click a status card to filter tasks.";
